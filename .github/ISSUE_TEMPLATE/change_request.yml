@@ -1,0 +1,40 @@
+name: Change request
+description: A requirement change agreed with the client (Team 14)
+title: "[CR] "
+labels: ["type:change-request"]
+body:
+  - type: input
+    id: meeting
+    attributes:
+      label: Meeting record
+      placeholder: docs/meetings/2026-11-10-client-meeting.md
+    validations:
+      required: true
+  - type: input
+    id: requirements
+    attributes:
+      label: Affected requirement ids
+    validations:
+      required: true
+  - type: textarea
+    id: before
+    attributes:
+      label: Before
+    validations:
+      required: true
+  - type: textarea
+    id: after
+    attributes:
+      label: After
+    validations:
+      required: true
+  - type: checkboxes
+    id: sync
+    attributes:
+      label: Documents to update
+      options:
+        - label: SRS
+        - label: SDD
+        - label: UML
+        - label: API contract
+        - label: Tests

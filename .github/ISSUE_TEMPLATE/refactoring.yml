@@ -1,0 +1,28 @@
+name: Refactoring
+description: Improve structure without changing behaviour
+title: "[Refactor] "
+labels: ["type:refactor"]
+body:
+  - type: input
+    id: target
+    attributes:
+      label: Target (module, file or function)
+    validations:
+      required: true
+  - type: textarea
+    id: smell
+    attributes:
+      label: Code smell or reason
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: Planned change
+  - type: textarea
+    id: preservation
+    attributes:
+      label: How behaviour preservation is checked
+      value: The API contract and the existing test suite pass unchanged.
+    validations:
+      required: true

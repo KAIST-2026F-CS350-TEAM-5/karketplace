@@ -1,0 +1,46 @@
+name: Bug report
+description: A defect, with steps to reproduce
+title: "[Bug] "
+labels: ["type:bug"]
+body:
+  - type: input
+    id: requirements
+    attributes:
+      label: Related requirement ids
+      placeholder: FR-TRANS-04
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: browser, branch or commit, compose or k3s
+  - type: checkboxes
+    id: regression
+    attributes:
+      label: Fix rule
+      options:
+        - label: The fix adds a test that fails before the fix and passes after it
+          required: true

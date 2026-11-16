@@ -1,0 +1,19 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"useTabs": true,
+	"singleQuote": true,
+	"trailingComma": "none",
+	"printWidth": 100,
+	"sortPackageJson": false,
+	"sortImports": false,
+	"svelte": true,
+	"ignorePatterns": [
+		"docs/**",
+		"CONTRIBUTING.md",
+		".github/ISSUE_TEMPLATE/**",
+		".github/pull_request_template.md",
+		"pnpm-lock.yaml",
+		"**/.svelte-kit/**",
+		"**/build/**"
+	]
+}

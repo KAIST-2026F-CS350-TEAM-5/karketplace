@@ -1,0 +1,22 @@
+{
+	"name": "karketplace",
+	"private": true,
+	"type": "module",
+	"packageManager": "pnpm@12.5.1",
+	"engines": {
+		"node": ">=24.12.0"
+	},
+	"scripts": {
+		"dev": "pnpm --filter @karketplace/web dev",
+		"build": "pnpm -r build",
+		"preview": "pnpm --filter @karketplace/web preview",
+		"start": "pnpm --filter @karketplace/web start",
+		"check": "pnpm -r check",
+		"lint": "pnpm fmt:check && pnpm -r lint",
+		"fmt": "oxfmt --write .",
+		"fmt:check": "oxfmt --check ."
+	},
+	"devDependencies": {
+		"oxfmt": "0.78.0"
+	}
+}

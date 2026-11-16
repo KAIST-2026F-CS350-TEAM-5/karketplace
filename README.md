@@ -5,15 +5,41 @@ KAIST CS350 Introduction to Software Engineering, Fall 2026, Team 5.
 Karketplace is a web platform where verified KAIST students sell, give away, request and exchange
 used items. Team 14 is the client and wrote the requirements; Team 5 designs and builds the system.
 
+## Development
+
+Use Node.js 24.12.0 (recorded in `.node-version`) and pnpm 12.5.1 (pinned in `package.json`).
+The workspace accepts Node.js 24.12.0 or later; local validation and CI use the recorded version.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+`pnpm dev` starts the SvelteKit app in [`apps/web`](apps/web), normally at
+<http://localhost:5173>. This initial frontend baseline serves a minimal home page and needs no
+backend or secrets. The workspace also reserves `packages/*` for future shared packages.
+
+Run the same checks as CI from the repository root:
+
+```sh
+pnpm lint
+pnpm check
+pnpm build
+```
+
+`pnpm fmt` formats the frontend and toolchain files. Existing specification documents and
+collaboration templates are excluded. `pnpm start` serves the production build on port 3000;
+`pnpm preview` starts a local Vite preview. See the [web README](apps/web/README.md) for details.
+
 ## Documents
 
-| Document | Location |
-| --- | --- |
-| Software Requirements Specification (Team 14) | [`docs/srs/`](docs/srs) |
-| Software Design Description (Team 5) | [`docs/sdd/`](docs/sdd) |
-| UML sources (Mermaid `.mmd`) | [`docs/uml/`](docs/uml) |
-| Client and team meeting records | [`docs/meetings/`](docs/meetings) |
-| Architecture decision records | [`docs/adr/`](docs/adr) |
+| Document                                      | Location                          |
+| --------------------------------------------- | --------------------------------- |
+| Software Requirements Specification (Team 14) | [`docs/srs/`](docs/srs)           |
+| Software Design Description (Team 5)          | [`docs/sdd/`](docs/sdd)           |
+| UML sources (Mermaid `.mmd`)                  | [`docs/uml/`](docs/uml)           |
+| Client and team meeting records               | [`docs/meetings/`](docs/meetings) |
+| Architecture decision records                 | [`docs/adr/`](docs/adr)           |
 
 ## How we work
 
@@ -23,9 +49,9 @@ requirement ids to issues, pull requests and tests.
 
 ## Team
 
-| Member | Role |
-| --- | --- |
-| Chanhyok Park | Infrastructure and backend |
-| Dohyun Lim | Frontend |
-| Wonyeong Yu | UI/UX design |
-| Sanggeun Oh | Realtime and storage; schedule and requirement traceability |
+| Member        | Role                                                        |
+| ------------- | ----------------------------------------------------------- |
+| Chanhyok Park | Infrastructure and backend                                  |
+| Dohyun Lim    | Frontend                                                    |
+| Wonyeong Yu   | UI/UX design                                                |
+| Sanggeun Oh   | Realtime and storage; schedule and requirement traceability |

@@ -1,7 +1,8 @@
 # Karketplace web
 
-The SvelteKit client lives in `apps/web`. This first frontend step contains a minimal home page
-and the development toolchain. Feature screens and the shared UI will follow in separate issues.
+The SvelteKit client lives in `apps/web`. It provides common styles, reusable controls and the
+responsive shell for feature screens. See [shared frontend presentation](docs/shared-ui.md) for
+component boundaries, visual rules and browser checks.
 
 ## Development
 

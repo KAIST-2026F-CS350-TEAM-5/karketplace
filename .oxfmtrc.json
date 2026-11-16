@@ -14,6 +14,11 @@
 		".github/pull_request_template.md",
 		"pnpm-lock.yaml",
 		"**/.svelte-kit/**",
-		"**/build/**"
-	]
+		"**/build/**",
+		"**/test-results/**",
+		"**/playwright-report/**"
+	],
+	"sortTailwindcss": {
+		"stylesheet": "./apps/web/src/routes/layout.css"
+	}
 }

@@ -16,8 +16,9 @@ pnpm dev
 ```
 
 `pnpm dev` starts the SvelteKit app in [`apps/web`](apps/web), normally at
-<http://localhost:5173>. This initial frontend baseline serves a minimal home page and needs no
-backend or secrets. The workspace also reserves `packages/*` for future shared packages.
+<http://localhost:5173>. Shared styles, controls and the responsive shell can be reviewed at
+`/dev/ui` in development mode. The app currently needs no backend or secrets. The workspace also
+reserves `packages/*` for future shared packages.
 
 Run the same checks as CI from the repository root:
 
@@ -30,6 +31,11 @@ pnpm build
 `pnpm fmt` formats the frontend and toolchain files. Existing specification documents and
 collaboration templates are excluded. `pnpm start` serves the production build on port 3000;
 `pnpm preview` starts a local Vite preview. See the [web README](apps/web/README.md) for details.
+
+After building, run `pnpm --filter @karketplace/web test:e2e` for the shared UI browser checks.
+Install Chromium once with `pnpm --filter @karketplace/web exec playwright install chromium`.
+The suite starts development and production servers and checks that `/dev/ui` returns 404 in
+production. CI stores its browser report and screenshots as an artifact.
 
 ## Documents
 

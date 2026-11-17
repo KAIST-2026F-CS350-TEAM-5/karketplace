@@ -32,6 +32,8 @@ jobs:
         run: pnpm check
       - name: Build the Node server
         run: pnpm build
+      - name: Check HTTP contracts and transport
+        run: pnpm test:unit
       - name: Install Chromium
         run: pnpm --filter @karketplace/web exec playwright install --with-deps chromium
       - name: Check shared UI behavior

@@ -11,9 +11,11 @@
 		"prepare": "svelte-kit sync",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"lint": "eslint .",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"test:unit": "node --test tests/unit/contracts.test.ts tests/unit/transport.test.ts"
 	},
 	"devDependencies": {
+		"@karketplace/contracts": "workspace:*",
 		"@eslint/js": "10.0.1",
 		"@iconify-icons/heroicons": "2.0.1",
 		"@iconify/svelte": "5.2.4",

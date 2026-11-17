@@ -25,6 +25,7 @@ Run the same checks as CI from the repository root:
 ```sh
 pnpm lint
 pnpm check
+pnpm test:unit
 pnpm build
 ```
 
@@ -36,6 +37,11 @@ After building, run `pnpm --filter @karketplace/web test:e2e` for the shared UI 
 Install Chromium once with `pnpm --filter @karketplace/web exec playwright install chromium`.
 The suite starts development and production servers and checks that `/dev/ui` returns 404 in
 production. CI stores its browser report and screenshots as an artifact.
+
+Shared response types live in `packages/contracts`. The root `pnpm dev` builds them once, then
+watches the contracts and web client together. The [data boundary guide](apps/web/docs/data-boundary.md)
+describes the gateway, private query cache and action helpers. Public pages still need no backend;
+authentication and concrete feature endpoints follow in their own PRs.
 
 ## Documents
 

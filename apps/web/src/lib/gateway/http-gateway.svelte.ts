@@ -1,13 +1,34 @@
-import type { PageEnvelope, Result } from '@karketplace/contracts';
-import { Transport, failure } from './transport';
+import {
+	AUTH_PATHS,
+	ROLES,
+	type CurrentUser,
+	type EmailInput,
+	type LoginInput,
+	type PageEnvelope,
+	type RegisterInput,
+	type ResetPasswordInput,
+	type Result,
+	type VerifyEmailInput
+} from '@karketplace/contracts';
+import { Transport, failure, type RequestOptions } from './transport';
 import type { GatewayRequest, KarketplaceGateway, SessionState } from './types';
 
 export class HttpGateway implements KarketplaceGateway {
-	#session: SessionState = $state.raw({ status: 'anonymous' });
+	#session: SessionState = $state.raw({ status: 'checking' });
 	#principal = $state(0);
 	#revision = $state(0);
 	#disposed = false;
 	#transport: Transport;
+	#hydrated = false;
+	#sessionCheck: AbortController | undefined;
+	#changingSession = false;
+	#checkQueued = false;
+	#channel: BroadcastChannel | undefined;
+	#onVisible = () => {
+		if (document.visibilityState === 'visible' && !this.#sessionCheck) {
+			void this.refreshSession();
+		}
+	};
 
 	constructor(options: ConstructorParameters<typeof Transport>[0] = {}) {
 		this.#transport = new Transport(options);
@@ -22,11 +43,146 @@ export class HttpGateway implements KarketplaceGateway {
 		return this.#revision;
 	}
 
-	/** Session integration calls this only with a server-confirmed view. It is not authorization. */
+	/** Switching session views retires queries and responses from the previous generation. */
 	protected replaceSession(session: SessionState): void {
 		this.#principal++;
 		this.#session = session;
 		this.#revision++;
+	}
+
+	hydrate(scope: string): void {
+		if (this.#hydrated || this.#disposed || typeof window === 'undefined') return;
+		this.#hydrated = true;
+		if (typeof BroadcastChannel === 'function') {
+			this.#channel = new BroadcastChannel(`karketplace.session:${scope}`);
+			this.#channel.onmessage = () => void this.refreshSession();
+		}
+		document.addEventListener('visibilitychange', this.#onVisible);
+		window.addEventListener('online', this.#onVisible);
+		void this.refreshSession();
+	}
+
+	async refreshSession(): Promise<void> {
+		if (!this.#hydrated || this.#disposed) return;
+		if (this.session.status !== 'checking') this.replaceSession({ status: 'checking' });
+		if (this.#changingSession) {
+			this.#checkQueued = true;
+			return;
+		}
+		this.#sessionCheck?.abort();
+		const check = new AbortController();
+		this.#sessionCheck = check;
+		const result = await this.#currentUser({ path: AUTH_PATHS.getMe, signal: check.signal });
+		if (this.#sessionCheck !== check || this.#disposed) return;
+		this.#sessionCheck = undefined;
+		if (result.ok) this.replaceSession({ status: 'authenticated', user: result.data });
+		else if (result.error.code === 'UNAUTHENTICATED') this.replaceSession({ status: 'anonymous' });
+		else this.replaceSession({ status: 'uncertain', error: result.error });
+	}
+
+	register(input: RegisterInput) {
+		return this.#transport.request<EmailInput>({
+			path: AUTH_PATHS.register,
+			method: 'POST',
+			body: input
+		});
+	}
+
+	verifyEmail(input: VerifyEmailInput) {
+		return this.#postEmpty(AUTH_PATHS.verifyEmail, input);
+	}
+
+	resendVerification(input: EmailInput) {
+		return this.#transport.request<{ retryAfter: number }>({
+			path: AUTH_PATHS.resendVerification,
+			method: 'POST',
+			body: input
+		});
+	}
+
+	login(input: LoginInput): Promise<Result<CurrentUser>> {
+		return this.#changeSession(
+			() => this.#currentUser({ path: AUTH_PATHS.login, method: 'POST', body: input }),
+			(user) => ({ status: 'authenticated', user })
+		);
+	}
+
+	logout(): Promise<Result<null>> {
+		return this.#changeSession(
+			async () => {
+				const result = await this.#postEmpty(AUTH_PATHS.logout);
+				return !result.ok && result.error.code === 'UNAUTHENTICATED'
+					? { ok: true, data: null }
+					: result;
+			},
+			() => ({ status: 'anonymous' })
+		);
+	}
+
+	requestPasswordReset(input: EmailInput) {
+		return this.#postEmpty(AUTH_PATHS.requestPasswordReset, input);
+	}
+
+	resetPassword(input: ResetPasswordInput) {
+		// Reset revokes the target account's sessions. Recheck which cookie is active in this tab.
+		return this.#changeSession(
+			() => this.#postEmpty(AUTH_PATHS.resetPassword, input),
+			() => null
+		);
+	}
+
+	#postEmpty(path: RequestOptions['path'], body?: unknown) {
+		return this.#transport.empty({ path, method: 'POST', body });
+	}
+
+	async #currentUser(options: RequestOptions): Promise<Result<CurrentUser>> {
+		const result = await this.#transport.request<CurrentUser | null>(options);
+		if (!result.ok) return result;
+		const user = result.data;
+		if (
+			!user ||
+			typeof user.id !== 'string' ||
+			!user.id ||
+			typeof user.displayName !== 'string' ||
+			typeof user.email !== 'string' ||
+			!ROLES.includes(user.role) ||
+			!Array.isArray(user.restrictions) ||
+			typeof user.joinedAt !== 'string' ||
+			!(typeof user.verifiedAt === 'string' || user.verifiedAt === null)
+		) {
+			return failure('UNKNOWN', 'The server returned an unexpected session. Try again.');
+		}
+		return { ok: true, data: user };
+	}
+
+	/** Cookie-changing actions bypass the feature mutation cache and serialize within this tab. */
+	async #changeSession<T>(
+		send: () => Promise<Result<T>>,
+		next: (data: T) => SessionState | null
+	): Promise<Result<T>> {
+		if (this.#disposed || this.#changingSession) {
+			return failure('CONFLICT', 'An account request is already in progress. Try again.');
+		}
+		this.#changingSession = true;
+		this.#sessionCheck?.abort();
+		this.#sessionCheck = undefined;
+		try {
+			const result = await send();
+			if (this.#disposed) return failure('CONFLICT');
+			if (result.ok) {
+				const confirmed = next(result.data);
+				if (confirmed) this.replaceSession(confirmed);
+				else this.#checkQueued = true;
+				// The cookie stays in the browser. Other tabs receive only a recheck signal.
+				this.#channel?.postMessage('changed');
+			}
+			return result;
+		} finally {
+			this.#changingSession = false;
+			const recheck = this.#checkQueued || this.session.status === 'checking';
+			this.#checkQueued = false;
+			if (recheck) void this.refreshSession();
+		}
 	}
 
 	request<T>(options: GatewayRequest): Promise<Result<T>> {
@@ -55,5 +211,12 @@ export class HttpGateway implements KarketplaceGateway {
 
 	dispose() {
 		this.#disposed = true;
+		this.#sessionCheck?.abort();
+		this.#channel?.close();
+		this.#channel = undefined;
+		if (this.#hydrated) {
+			document.removeEventListener('visibilitychange', this.#onVisible);
+			window.removeEventListener('online', this.#onVisible);
+		}
 	}
 }

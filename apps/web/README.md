@@ -32,5 +32,15 @@ pnpm start
 The Node server defaults to port 3000. `HOST`, `PORT` and `ORIGIN` can be set in the environment
 when a deployment needs them. For a local Vite preview instead, run `pnpm preview` after building.
 
-This baseline needs no backend services or application secrets. Backend integration and deployment
-configuration will be added with their own issues.
+## Local authentication
+
+Run the NestJS API from `karketplace_draft` (`impl/backend`) with its local database and services.
+Set the backend's `APP_ORIGIN` to the origin you open in your browser, for example
+`http://localhost:5173`. Then set `KARKETPLACE_API_PROXY_TARGET=http://localhost:3001` in
+`apps/web/.env` (use your API's local port) and run `pnpm dev` from the workspace root. Vite forwards
+`/api/v1` to the API and preserves the browser origin. The draft's local email adapter prints
+the test verification and reset codes to the API log.
+
+The public home links to `/signup` and `/login`. Successful sign-in opens `/account`, where the
+student can confirm their session and sign out. Production serves `/api/v1` through its same-origin
+reverse proxy. Browser tests provide their own API fixture and run without backend services.

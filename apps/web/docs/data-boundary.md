@@ -1,8 +1,8 @@
 # Frontend data boundary
 
 Each application root owns one `HttpGateway` and one TanStack Query client, installed by
-`DataProvider`. The root does not discover a session or request private data yet. It stays
-anonymous until the authentication feature supplies a server-confirmed session view.
+`DataProvider`. On the first application route, the browser checks the API cookie with
+`GET /api/v1/me`. Protected content stays hidden until the API confirms the current account.
 
 ## Ownership and responsibilities
 
@@ -16,9 +16,9 @@ anonymous until the authentication feature supplies a server-confirmed session v
 | `lib/client/action.svelte.ts`         | Duplicate submission guard, no write replay and confirmed-write invalidation |
 | `components/app/data-provider.svelte` | Query client lifetime, account-change cleanup and revision invalidation      |
 
-Feature methods will wrap typed requests with their own input and result types. A request uses a
-path relative to `/api/v1`. Public auth endpoints must opt into `auth: 'public'`; the default
-requires an authenticated client view. These client checks do not replace server authorization.
+Feature methods wrap typed requests with their own input and result types. A request uses a
+path relative to `/api/v1`. Generic gateway requests require an authenticated view by default.
+The gateway exposes separate methods for the public authentication endpoints.
 Request-body and response-item validation belong to the concrete feature contract; the transport
 validates the envelope, not the shape of an arbitrary generic item.
 
@@ -26,6 +26,18 @@ The transport sends same-origin cookies, uses no browser cache, preserves field 
 delays, and maps unreadable proxy responses to safe messages. GET requests have a 15-second
 timeout and accept cancellation. Writes have no automatic timeout, retry or reconnect replay.
 Page reads return one page and its cursor; they never silently truncate or aggregate a list.
+
+## Account session
+
+The API owns the HttpOnly session cookie. Login and logout update the current session on a
+confirmed response. Password reset and notifications from another tab trigger a fresh session
+check. Those tab notifications carry only a change signal. A failed check shows a retry state
+and keeps private content hidden. The auth forms send credentials directly to the gateway, so
+passwords and temporary codes never enter TanStack's mutation cache.
+
+The server redirects a protected page request without a session cookie to sign in. The browser
+gate then waits for the API to validate the cookie before it renders protected content. Future
+server-side loads of private data must validate their session with the API before returning it.
 
 ## Queries and actions
 

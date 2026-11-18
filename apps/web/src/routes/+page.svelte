@@ -5,6 +5,9 @@
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Badge } from '#lib/components/ui/badge/index.ts';
 	import * as Card from '#lib/components/ui/card/index.ts';
+	import { useGateway } from '#lib/gateway/context.ts';
+
+	const gateway = useGateway();
 </script>
 
 <svelte:head>
@@ -14,7 +17,11 @@
 
 <AppShell class="max-w-4xl">
 	{#snippet actions()}
-		<Button href={resolve('/#about')} variant="ghost">About</Button>
+		{#if gateway.session.status === 'authenticated'}
+			<Button href={resolve('/(app)/account')}>Your account</Button>
+		{:else}
+			<Button href={resolve('/(auth)/login')} variant="ghost">Sign in</Button>
+		{/if}
 	{/snippet}
 	<PageHeader title="Karketplace" description="Buy, sell and give away everyday campus items." />
 	<Card.Root id="about">
@@ -25,5 +32,10 @@
 		<Card.Content class="max-w-2xl leading-relaxed text-muted-foreground">
 			<p>A place for KAIST students to sell, give away and find everyday things on campus.</p>
 		</Card.Content>
+		{#if gateway.session.status !== 'authenticated'}
+			<Card.Footer>
+				<Button href={resolve('/(auth)/signup')}>Create an account</Button>
+			</Card.Footer>
+		{/if}
 	</Card.Root>
 </AppShell>

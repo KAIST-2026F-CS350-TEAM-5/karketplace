@@ -1,8 +1,8 @@
 # Shared HTTP contracts
 
 This package starts the frontend/backend handoff with the draft's response view models, error
-codes and HTTP envelopes. It has no database or server-framework dependencies. Concrete route
-tables, input schemas and socket events will arrive with their feature work.
+codes and HTTP envelopes. `auth.ts` adds the draft's auth paths, input types and field limits.
+The package has no database or server-framework dependencies.
 
 The initial models come from `karketplace_draft`, `impl/backend` at `7a0f24a`. They describe the
 existing draft wire format; their presence does not resolve open requirements or authorize any

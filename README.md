@@ -40,8 +40,8 @@ production. CI stores its browser report and screenshots as an artifact.
 
 Shared response types live in `packages/contracts`. The root `pnpm dev` builds them once, then
 watches the contracts and web client together. The [data boundary guide](apps/web/docs/data-boundary.md)
-describes the gateway, private query cache and action helpers. Public pages still need no backend;
-authentication and concrete feature endpoints follow in their own PRs.
+describes the gateway, private query cache and action helpers. The public home works by itself.
+For local sign-up and sign-in, [connect the draft API](apps/web/README.md#local-authentication).
 
 ## Documents
 

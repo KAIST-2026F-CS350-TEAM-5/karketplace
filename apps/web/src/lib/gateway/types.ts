@@ -1,18 +1,37 @@
-import type { CurrentUser, PageEnvelope, Result } from '@karketplace/contracts';
+import type {
+	CurrentUser,
+	EmailInput,
+	GatewayError,
+	LoginInput,
+	PageEnvelope,
+	RegisterInput,
+	ResetPasswordInput,
+	Result,
+	VerifyEmailInput
+} from '@karketplace/contracts';
 import type { RequestOptions } from './transport';
 
 export type { GatewayError, Result } from '@karketplace/contracts';
 export type SessionState =
 	| { status: 'checking' }
+	| { status: 'uncertain'; error: GatewayError }
 	| { status: 'anonymous' }
 	| { status: 'authenticated'; user: CurrentUser };
 export type GatewayRequest = RequestOptions & { auth?: 'public' | 'user' };
 
-/** Common boundary only. Concrete feature methods and session discovery are added with features. */
+/** Client boundary. The API validates accounts and authorizes protected requests. */
 export interface KarketplaceGateway {
 	readonly session: SessionState;
 	readonly principal: number;
 	readonly revision: number;
+	refreshSession(): Promise<void>;
+	register(input: RegisterInput): Promise<Result<EmailInput>>;
+	verifyEmail(input: VerifyEmailInput): Promise<Result<null>>;
+	resendVerification(input: EmailInput): Promise<Result<{ retryAfter: number }>>;
+	login(input: LoginInput): Promise<Result<CurrentUser>>;
+	logout(): Promise<Result<null>>;
+	requestPasswordReset(input: EmailInput): Promise<Result<null>>;
+	resetPassword(input: ResetPasswordInput): Promise<Result<null>>;
 	request<T>(options: GatewayRequest): Promise<Result<T>>;
 	page<T>(options: GatewayRequest): Promise<Result<PageEnvelope<T>>>;
 	empty(options: GatewayRequest): Promise<Result<null>>;

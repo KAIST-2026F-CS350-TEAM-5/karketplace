@@ -2,6 +2,8 @@ import type {
 	CurrentUser,
 	EmailInput,
 	GatewayError,
+	Listing,
+	ListingSearch,
 	LoginInput,
 	PageEnvelope,
 	RegisterInput,
@@ -32,6 +34,8 @@ export interface KarketplaceGateway {
 	logout(): Promise<Result<null>>;
 	requestPasswordReset(input: EmailInput): Promise<Result<null>>;
 	resetPassword(input: ResetPasswordInput): Promise<Result<null>>;
+	searchListings(query: ListingSearch, signal: AbortSignal): Promise<Result<PageEnvelope<Listing>>>;
+	getListing(id: string, signal: AbortSignal): Promise<Result<Listing>>;
 	request<T>(options: GatewayRequest): Promise<Result<T>>;
 	page<T>(options: GatewayRequest): Promise<Result<PageEnvelope<T>>>;
 	empty(options: GatewayRequest): Promise<Result<null>>;

@@ -4,14 +4,29 @@
 	import { page } from '$app/state';
 	import { withAuthReturn } from '#lib/client/auth-paths.ts';
 	import AppShell from '#lib/components/app/app-shell.svelte';
+	import type { NavigationItem } from '#lib/components/app/navigation.ts';
 	import AuthCard from '#lib/components/auth/auth-card.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
+	import { ShoppingBagIcon } from '#lib/icons.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 	const gateway = useGateway();
 	const session = $derived(gateway.session);
+	const navigation = $derived<NavigationItem[]>([
+		{
+			label: 'Listings',
+			href: resolve('/(app)/listings'),
+			icon: ShoppingBagIcon,
+			current: page.route.id?.startsWith('/(app)/listings') ?? false
+		},
+		{
+			label: 'Account',
+			href: resolve('/(app)/account'),
+			current: page.route.id === '/(app)/account'
+		}
+	]);
 	const signIn = $derived(
 		withAuthReturn(resolve('/(auth)/login'), page.url.pathname + page.url.search + page.url.hash)
 	);
@@ -23,7 +38,7 @@
 	});
 </script>
 
-<AppShell>
+<AppShell navigation={session.status === 'authenticated' ? navigation : []}>
 	{#if session.status === 'authenticated'}
 		{@render children()}
 	{:else}

@@ -27,7 +27,7 @@
 	{/if}
 	<div class="flex flex-wrap items-end justify-between gap-4">
 		<div class="min-w-0 space-y-1">
-			<h1 class="text-2xl font-semibold sm:text-3xl">{title}</h1>
+			<h1 class="text-2xl font-semibold wrap-anywhere sm:text-3xl">{title}</h1>
 			{#if description}
 				<p class="max-w-2xl text-sm text-muted-foreground">{description}</p>
 			{/if}

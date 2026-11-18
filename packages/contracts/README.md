@@ -2,6 +2,7 @@
 
 This package starts the frontend/backend handoff with the draft's response view models, error
 codes and HTTP envelopes. `auth.ts` adds the draft's auth paths, input types and field limits.
+`listing.ts` defines listing and photo read paths, search limits and the cursor-bearing search input.
 The package has no database or server-framework dependencies.
 
 The initial models come from `karketplace_draft`, `impl/backend` at `7a0f24a`. They describe the

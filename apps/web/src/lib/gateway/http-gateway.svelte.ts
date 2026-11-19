@@ -1,8 +1,12 @@
 import {
 	AUTH_PATHS,
+	LISTINGS_PATH,
 	ROLES,
+	listingPath,
 	type CurrentUser,
 	type EmailInput,
+	type Listing,
+	type ListingSearch,
 	type LoginInput,
 	type PageEnvelope,
 	type RegisterInput,
@@ -133,6 +137,14 @@ export class HttpGateway implements KarketplaceGateway {
 
 	#postEmpty(path: RequestOptions['path'], body?: unknown) {
 		return this.#transport.empty({ path, method: 'POST', body });
+	}
+
+	searchListings(query: ListingSearch, signal: AbortSignal) {
+		return this.page<Listing>({ path: LISTINGS_PATH, query: { ...query }, signal });
+	}
+
+	getListing(id: string, signal: AbortSignal) {
+		return this.request<Listing>({ path: listingPath(id), signal });
 	}
 
 	async #currentUser(options: RequestOptions): Promise<Result<CurrentUser>> {

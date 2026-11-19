@@ -44,3 +44,15 @@ the test verification and reset codes to the API log.
 The public home links to `/signup` and `/login`. Successful sign-in opens `/account`, where the
 student can confirm their session and sign out. Production serves `/api/v1` through its same-origin
 reverse proxy. Browser tests provide their own API fixture and run without backend services.
+
+## Listing discovery
+
+After signing in, open **Listings** from the shared navigation. The browse and detail pages use
+`GET /api/v1/listings`, `GET /api/v1/listings/{id}` and the protected photo route
+`GET /api/v1/images/{id}`. Search, filters, sorting and the current cursor stay
+in the URL. The detail page's back link restores that URL. Search submits the chosen filters
+together and starts at the first page. Use **Next page** when the API returns another cursor.
+
+The draft API's demo seed can provide items and photos for a local review. See its README for
+the seed command and demo accounts. `tests/listings.spec.ts` exercises discovery with a browser
+API fixture and can be run without a seeded database.

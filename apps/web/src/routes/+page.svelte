@@ -32,10 +32,12 @@
 		<Card.Content class="max-w-2xl leading-relaxed text-muted-foreground">
 			<p>A place for KAIST students to sell, give away and find everyday things on campus.</p>
 		</Card.Content>
-		{#if gateway.session.status !== 'authenticated'}
-			<Card.Footer>
+		<Card.Footer>
+			{#if gateway.session.status === 'authenticated'}
+				<Button href={resolve('/(app)/listings')}>Browse listings</Button>
+			{:else}
 				<Button href={resolve('/(auth)/signup')}>Create an account</Button>
-			</Card.Footer>
-		{/if}
+			{/if}
+		</Card.Footer>
 	</Card.Root>
 </AppShell>

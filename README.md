@@ -17,8 +17,7 @@ pnpm dev
 
 `pnpm dev` starts the SvelteKit app in [`apps/web`](apps/web), normally at
 <http://localhost:5173>. Shared styles, controls and the responsive shell can be reviewed at
-`/dev/ui` in development mode. The app currently needs no backend or secrets. The workspace also
-reserves `packages/*` for future shared packages.
+`/dev/ui` in development mode. The public home and development preview run without a backend.
 
 Run the same checks as CI from the repository root:
 
@@ -41,7 +40,7 @@ production. CI stores its browser report and screenshots as an artifact.
 Shared response types live in `packages/contracts`. The root `pnpm dev` builds them once, then
 watches the contracts and web client together. The [data boundary guide](apps/web/docs/data-boundary.md)
 describes the gateway, private query cache and action helpers. The public home works by itself.
-For local sign-up and sign-in, [connect the draft API](apps/web/README.md#local-authentication).
+For local sign-up, sign-in and listing discovery, [connect the draft API](apps/web/README.md#local-authentication).
 
 ## Documents
 

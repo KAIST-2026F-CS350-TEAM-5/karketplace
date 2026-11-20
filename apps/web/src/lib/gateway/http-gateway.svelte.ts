@@ -1,17 +1,22 @@
 import {
 	AUTH_PATHS,
+	IMAGE_UPLOAD_FIELD,
+	IMAGE_UPLOAD_PATH,
 	LISTINGS_PATH,
 	ROLES,
+	externalCompletionPath,
 	listingPath,
 	type CurrentUser,
 	type EmailInput,
 	type Listing,
+	type ListingInput,
 	type ListingSearch,
 	type LoginInput,
 	type PageEnvelope,
 	type RegisterInput,
 	type ResetPasswordInput,
 	type Result,
+	type UploadedImage,
 	type VerifyEmailInput
 } from '@karketplace/contracts';
 import { Transport, failure, type RequestOptions } from './transport';
@@ -30,7 +35,7 @@ export class HttpGateway implements KarketplaceGateway {
 	#channel: BroadcastChannel | undefined;
 	#onVisible = () => {
 		if (document.visibilityState === 'visible' && !this.#sessionCheck) {
-			void this.refreshSession();
+			void this.#checkSession(true);
 		}
 	};
 
@@ -67,8 +72,14 @@ export class HttpGateway implements KarketplaceGateway {
 	}
 
 	async refreshSession(): Promise<void> {
+		await this.#checkSession(false);
+	}
+
+	async #checkSession(keepCurrentUser: boolean): Promise<void> {
 		if (!this.#hydrated || this.#disposed) return;
-		if (this.session.status !== 'checking') this.replaceSession({ status: 'checking' });
+		const current =
+			keepCurrentUser && this.session.status === 'authenticated' ? this.session.user : null;
+		if (!current && this.session.status !== 'checking') this.replaceSession({ status: 'checking' });
 		if (this.#changingSession) {
 			this.#checkQueued = true;
 			return;
@@ -79,7 +90,10 @@ export class HttpGateway implements KarketplaceGateway {
 		const result = await this.#currentUser({ path: AUTH_PATHS.getMe, signal: check.signal });
 		if (this.#sessionCheck !== check || this.#disposed) return;
 		this.#sessionCheck = undefined;
-		if (result.ok) this.replaceSession({ status: 'authenticated', user: result.data });
+		if (result.ok && current?.id === result.data.id && current.role === result.data.role) {
+			// Checking an unchanged account on focus must not discard its in-progress editor.
+			this.#session = { status: 'authenticated', user: result.data };
+		} else if (result.ok) this.replaceSession({ status: 'authenticated', user: result.data });
 		else if (result.error.code === 'UNAUTHENTICATED') this.replaceSession({ status: 'anonymous' });
 		else this.replaceSession({ status: 'uncertain', error: result.error });
 	}
@@ -147,6 +161,30 @@ export class HttpGateway implements KarketplaceGateway {
 		return this.request<Listing>({ path: listingPath(id), signal });
 	}
 
+	uploadListingImage(file: File, signal: AbortSignal) {
+		const body = new FormData();
+		body.set(IMAGE_UPLOAD_FIELD, file);
+		const options = { path: IMAGE_UPLOAD_PATH, method: 'POST', body, signal } as const;
+		// An unattached upload hasn't changed any listing reads.
+		return this.#run(options, () => this.#transport.request<UploadedImage>(options), false);
+	}
+
+	createListing(input: ListingInput) {
+		return this.request<Listing>({ path: LISTINGS_PATH, method: 'POST', body: input });
+	}
+
+	updateListing(id: string, input: ListingInput, version: number) {
+		return this.request<Listing>({ path: listingPath(id), method: 'PATCH', body: input, version });
+	}
+
+	removeListing(id: string) {
+		return this.request<Listing>({ path: listingPath(id), method: 'DELETE' });
+	}
+
+	completeListingExternally(id: string) {
+		return this.request<Listing>({ path: externalCompletionPath(id), method: 'POST' });
+	}
+
 	async #currentUser(options: RequestOptions): Promise<Result<CurrentUser>> {
 		const result = await this.#transport.request<CurrentUser | null>(options);
 		if (!result.ok) return result;
@@ -207,7 +245,11 @@ export class HttpGateway implements KarketplaceGateway {
 		return this.#run(options, () => this.#transport.empty(options));
 	}
 
-	async #run<T>(options: GatewayRequest, send: () => Promise<Result<T>>): Promise<Result<T>> {
+	async #run<T>(
+		options: GatewayRequest,
+		send: () => Promise<Result<T>>,
+		invalidate = true
+	): Promise<Result<T>> {
 		if (this.#disposed) return failure('CONFLICT');
 		if (options.auth !== 'public' && this.session.status !== 'authenticated')
 			return failure('UNAUTHENTICATED');
@@ -217,7 +259,7 @@ export class HttpGateway implements KarketplaceGateway {
 			return failure('CONFLICT', 'Your account changed. Review this screen and try again.');
 		if (!result.ok && result.error.code === 'UNAUTHENTICATED' && options.auth !== 'public')
 			this.replaceSession({ status: 'anonymous' });
-		if (result.ok && options.method && options.method !== 'GET') this.#revision++;
+		if (result.ok && invalidate && options.method && options.method !== 'GET') this.#revision++;
 		return result;
 	}
 

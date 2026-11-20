@@ -13,6 +13,7 @@
 		listingPrice
 	} from '#lib/components/listings/listing-display.ts';
 	import ListingGallery from '#lib/components/listings/listing-gallery.svelte';
+	import ListingOwnerActions from '#lib/components/listings/listing-owner-actions.svelte';
 	import ListingStatus from '#lib/components/listings/listing-status.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
@@ -20,8 +21,10 @@
 
 	const gateway = useGateway();
 	const id = $derived(page.params.itemId ?? '');
+	const session = $derived(gateway.session);
+	const search = $derived(parseListingSearch(page.url.searchParams));
 	const back = $derived({
-		href: withListingSearch(resolve('/(app)/listings'), parseListingSearch(page.url.searchParams)),
+		href: withListingSearch(resolve('/(app)/listings'), search),
 		label: 'Back to listings'
 	});
 	const listing = createQuery(
@@ -90,6 +93,11 @@
 					{item.description}
 				</p>
 			</section>
+			{#if session.status === 'authenticated' && session.user.id === item.owner.id}
+				{#key item.id}
+					<ListingOwnerActions listing={item} {search} />
+				{/key}
+			{/if}
 		</div>
 	</div>
 {:else}

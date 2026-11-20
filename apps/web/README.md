@@ -56,3 +56,16 @@ together and starts at the first page. Use **Next page** when the API returns an
 The draft API's demo seed can provide items and photos for a local review. See its README for
 the seed command and demo accounts. `tests/listings.spec.ts` exercises discovery with a browser
 API fixture and can be run without a seeded database.
+
+## Publishing and managing listings
+
+Choose **New listing** in Listings. Sales require a positive whole-won price and giveaways
+send a null price. Select one to seven JPEG, PNG or WebP photos up to 10 MB each, order them
+and optionally describe them. Saving uploads selected files to `POST /api/v1/uploads/images`
+before sending the listing with its photo IDs. A retry uses any photos that already uploaded
+successfully in that editor.
+
+An owner can edit available or reserved listings, remove their listing, and mark an available
+item as exchanged outside Karketplace. Editing uses `If-Match` with the version the form
+loaded. A conflict keeps the local form and offers to load the latest version. The API confirms
+listing state and enforces ownership, restrictions and photo attachment rules.

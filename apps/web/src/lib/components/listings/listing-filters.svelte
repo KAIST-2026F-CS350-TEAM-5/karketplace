@@ -13,6 +13,7 @@
 		EXCHANGE_TYPE_LABELS,
 		SORT_LABELS
 	} from './listing-display.ts';
+	import ListingSelect from './listing-select.svelte';
 
 	let { applied }: { applied: ListingSearch } = $props();
 	let priceErrors = $state<{ minPrice?: string; maxPrice?: string }>({});
@@ -43,30 +44,6 @@
 		await goto(withListingSearch(resolve('/(app)/listings'), next));
 	}
 </script>
-
-{#snippet selectField(
-	name: string,
-	label: string,
-	options: Record<string, string>,
-	value: string,
-	emptyLabel?: string
-)}
-	<FormField id="listing-{name}" {label}>
-		{#snippet children({ id })}
-			<select
-				{id}
-				{name}
-				{value}
-				class="h-9 w-full min-w-0 rounded-4xl border border-transparent bg-input px-3 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm"
-			>
-				{#if emptyLabel}<option value="">{emptyLabel}</option>{/if}
-				{#each Object.entries(options) as [key, option] (key)}
-					<option value={key}>{option}</option>
-				{/each}
-			</select>
-		{/snippet}
-	</FormField>
-{/snippet}
 
 {#snippet priceField(name: 'minPrice' | 'maxPrice', label: string, value: number | undefined)}
 	<FormField id="listing-{name}" {label} error={priceErrors[name]}>
@@ -104,28 +81,33 @@
 		{/snippet}
 	</FormField>
 	<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-		{@render selectField(
-			'category',
-			'Category',
-			CATEGORY_LABELS,
-			applied.category ?? '',
-			'All categories'
-		)}
-		{@render selectField(
-			'condition',
-			'Condition',
-			CONDITION_LABELS,
-			applied.condition ?? '',
-			'Any condition'
-		)}
-		{@render selectField(
-			'exchangeType',
-			'Exchange type',
-			EXCHANGE_TYPE_LABELS,
-			applied.exchangeType ?? '',
-			'Any type'
-		)}
-		{@render selectField('sort', 'Sort by', SORT_LABELS, applied.sort ?? 'newest')}
+		<ListingSelect
+			name="category"
+			label="Category"
+			options={CATEGORY_LABELS}
+			value={applied.category ?? ''}
+			emptyLabel="All categories"
+		/>
+		<ListingSelect
+			name="condition"
+			label="Condition"
+			options={CONDITION_LABELS}
+			value={applied.condition ?? ''}
+			emptyLabel="Any condition"
+		/>
+		<ListingSelect
+			name="exchangeType"
+			label="Exchange type"
+			options={EXCHANGE_TYPE_LABELS}
+			value={applied.exchangeType ?? ''}
+			emptyLabel="Any type"
+		/>
+		<ListingSelect
+			name="sort"
+			label="Sort by"
+			options={SORT_LABELS}
+			value={applied.sort ?? 'newest'}
+		/>
 	</div>
 	<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
 		{@render priceField('minPrice', 'Minimum price (₩)', applied.minPrice)}

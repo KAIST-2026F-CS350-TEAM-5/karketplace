@@ -101,6 +101,31 @@ test('writes send the version and JSON once and are never automatically replayed
 	assert.equal(calls, 1);
 });
 
+test('uploads keep the file in a browser-generated multipart body', async () => {
+	const body = new FormData();
+	body.set('file', new File(['photo fixture'], 'lamp.png', { type: 'image/png' }));
+	const requests: Request[] = [];
+	const transport = new Transport({
+		fetch: async (_url, init) => {
+			assert.equal(new Headers(init?.headers).get('Content-Type'), null);
+			requests.push(new Request('http://localhost/api/v1/uploads/images', init));
+			return json({ data: { id: 'uploaded' } }, 201);
+		}
+	});
+	assert.deepEqual(await transport.request({ path: '/uploads/images', method: 'POST', body }), {
+		ok: true,
+		data: { id: 'uploaded' }
+	});
+	const [request] = requests;
+	assert.ok(request);
+	assert.match(request.headers.get('content-type') ?? '', /^multipart\/form-data; boundary=/);
+	const file = (await request.formData()).get('file');
+	assert.ok(file instanceof File);
+	assert.equal(file.name, 'lamp.png');
+	assert.equal(file.type, 'image/png');
+	assert.equal(await file.text(), 'photo fixture');
+});
+
 test('read timeout aborts the request without exposing its exception', async () => {
 	const transport = new Transport({
 		readTimeoutMs: 5,

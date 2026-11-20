@@ -11,6 +11,13 @@ import type {
 	Result,
 	VerifyEmailInput
 } from '@karketplace/contracts';
+import type {
+	ItemRequest,
+	RequestCommand,
+	RequestInput,
+	RequestResponse,
+	RequestSearch
+} from '@karketplace/contracts';
 import type { RequestOptions } from './transport';
 
 export type { GatewayError, Result } from '@karketplace/contracts';
@@ -39,5 +46,14 @@ export interface KarketplaceGateway {
 	request<T>(options: GatewayRequest): Promise<Result<T>>;
 	page<T>(options: GatewayRequest): Promise<Result<PageEnvelope<T>>>;
 	empty(options: GatewayRequest): Promise<Result<null>>;
+	listRequests(
+		search: RequestSearch,
+		signal: AbortSignal
+	): Promise<Result<PageEnvelope<ItemRequest>>>;
+	getRequest(id: string, signal: AbortSignal): Promise<Result<ItemRequest>>;
+	createRequest(input: RequestInput): Promise<Result<ItemRequest>>;
+	updateRequest(id: string, input: RequestInput): Promise<Result<ItemRequest>>;
+	changeRequest(id: string, command: RequestCommand): Promise<Result<ItemRequest>>;
+	respondToRequest(id: string, message: string): Promise<Result<RequestResponse>>;
 	dispose(): void;
 }

@@ -14,6 +14,15 @@ import {
 	type Result,
 	type VerifyEmailInput
 } from '@karketplace/contracts';
+import {
+	REQUESTS_PATH,
+	requestPath,
+	type ItemRequest,
+	type RequestCommand,
+	type RequestInput,
+	type RequestResponse,
+	type RequestSearch
+} from '@karketplace/contracts';
 import { Transport, failure, type RequestOptions } from './transport';
 import type { GatewayRequest, KarketplaceGateway, SessionState } from './types';
 
@@ -230,5 +239,38 @@ export class HttpGateway implements KarketplaceGateway {
 			document.removeEventListener('visibilitychange', this.#onVisible);
 			window.removeEventListener('online', this.#onVisible);
 		}
+	}
+
+	listRequests(query: RequestSearch, signal: AbortSignal) {
+		return this.page<ItemRequest>({ path: REQUESTS_PATH, query: { ...query }, signal });
+	}
+
+	getRequest(id: string, signal: AbortSignal) {
+		return this.request<ItemRequest>({ path: requestPath(id), signal });
+	}
+
+	createRequest(input: RequestInput) {
+		return this.request<ItemRequest>({ path: REQUESTS_PATH, method: 'POST', body: input });
+	}
+
+	updateRequest(id: string, input: RequestInput) {
+		return this.request<ItemRequest>({ path: requestPath(id), method: 'PATCH', body: input });
+	}
+
+	changeRequest(id: string, command: RequestCommand) {
+		const path = requestPath(id);
+		return this.request<ItemRequest>(
+			command === 'remove'
+				? { path, method: 'DELETE' }
+				: { path: `${path}/${command}`, method: 'POST' }
+		);
+	}
+
+	respondToRequest(id: string, message: string) {
+		return this.request<RequestResponse>({
+			path: `${requestPath(id)}/responses`,
+			method: 'POST',
+			body: { message }
+		});
 	}
 }

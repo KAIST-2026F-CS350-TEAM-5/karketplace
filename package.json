@@ -15,7 +15,7 @@
 		"lint": "pnpm fmt:check && pnpm -r lint",
 		"fmt": "oxfmt --write .",
 		"fmt:check": "oxfmt --check .",
-		"test:unit": "pnpm --filter @karketplace/contracts build && pnpm --filter @karketplace/web test:unit"
+		"test:unit": "pnpm --filter @karketplace/contracts build && pnpm --filter @karketplace/contracts test:unit && pnpm --filter @karketplace/web test:unit"
 	},
 	"devDependencies": {
 		"oxfmt": "0.78.0"

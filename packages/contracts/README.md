@@ -1,18 +1,33 @@
-# Shared HTTP contracts
+# Shared wire contract
 
-This package starts the frontend/backend handoff with the draft's response view models, error
-codes and HTTP envelopes. `auth.ts` adds the draft's auth paths, input types and field limits.
-`listing.ts` defines listing and photo paths, search and upload limits, and the inputs for browse
-and listing writes.
-The package has no database or server-framework dependencies.
+`@karketplace/contracts` holds everything that crosses the wire between the web client and the
+API: response view models, input types, product limits, error codes, HTTP envelopes, the route
+model with its request schemas, and the server-to-client socket events. The package has no
+database or server-framework dependency; its only runtime dependency is Valibot.
 
-The initial models come from `karketplace_draft`, `impl/backend` at `7a0f24a`. They describe the
-existing draft wire format; their presence does not resolve open requirements or authorize any
-action. The server remains responsible for ownership, roles and every business rule.
+Describing an operation here does not authorize it. The server remains responsible for ownership,
+roles and every business rule.
+
+| Module                                | Contents                                                               |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| `domain.ts`                           | Response view models and enum value lists                              |
+| `auth.ts`, `listing.ts`, `request.ts` | Paths and input types the web client sends                             |
+| `limits.ts`                           | Product limits both sides enforce (lengths, counts, durations, paging) |
+| `errors.ts`, `http.ts`                | Error codes with their HTTP status, envelopes, headers, ETag helpers   |
+| `routes.ts`                           | Route model, the route table, URL builders, the validation error body  |
+| `schemas.ts`                          | Valibot request schemas and `toFieldErrors`                            |
+| `events.ts`                           | Socket events: ids only, parsed with `parseServerEvent`                |
+| `time.ts`                             | Calendar dates in the service time zone (Korea time)                   |
+| `checks.ts`                           | Compile-time checks that the modules agree                             |
+
+A route entry names its method, path template, session requirement, success status, response
+kind, request schemas and the error codes it may raise. Path parameters, the request body, the
+query and the response data are typed from that entry. The table starts empty; each API feature
+adds its routes and schemas together with its module.
 
 Consumers import from `@karketplace/contracts`. TypeScript reads the source types; runtime
 imports use `dist`, built before the web app by the workspace's dependency order. `pnpm dev`
 first builds this package, then watches it alongside the web client.
 
-`request.ts` contains item-request paths, inputs and search parameters, the response receipt
-and the Korea-time calendar date helper.
+Run `pnpm --filter @karketplace/contracts test:unit` for the URL builder, validation answer,
+paging and socket event tests. The root `pnpm test:unit` runs them before the web unit tests.

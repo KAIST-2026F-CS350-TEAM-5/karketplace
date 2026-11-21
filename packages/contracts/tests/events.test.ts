@@ -29,8 +29,49 @@ test('every listed socket event survives a round trip', () => {
 		assert.deepEqual(parseServerEvent(serializeServerEvent(event)), event);
 });
 
-test('NFR-SEC-04: an event carries ids and a reason only, never private text', () => {
-	const leaked = parseServerEvent(
+const declaredKeys: Record<ServerEvent['type'], string[]> = {
+	'message.created': ['conversationId', 'messageId', 'type'],
+	'notification.created': ['notificationId', 'type'],
+	'unread.changed': ['type'],
+	'conversation.updated': ['conversationId', 'type'],
+	'transaction.updated': ['conversationId', 'transactionId', 'type'],
+	'listing.updated': ['listingId', 'type'],
+	'request.updated': ['requestId', 'type'],
+	'report.updated': ['reportId', 'type'],
+	'account.updated': ['type'],
+	'session.revoked': ['reason', 'type']
+};
+
+const frameKeys = (frame: string) => Object.keys(JSON.parse(frame) as object).sort();
+
+test('NFR-SEC-04: a sent frame holds only the declared fields of its event', () => {
+	for (const event of samples) {
+		const carrying = {
+			...event,
+			body: 'See you at the north gate',
+			email: 'student@kaist.ac.kr',
+			location: 'N1 lobby',
+			userId: 'u1'
+		} as ServerEvent;
+		assert.deepEqual(frameKeys(serializeServerEvent(carrying)), declaredKeys[event.type]);
+		assert.deepEqual(frameKeys(serializeServerEvent(event)), declaredKeys[event.type]);
+	}
+	for (const keys of Object.values(declaredKeys))
+		for (const key of keys) assert.match(key, /^(type|reason|[a-z]+Id)$/);
+});
+
+test('a value that is not a valid event is never sent', () => {
+	for (const event of [
+		{ type: 'listing.updated', listingId: '' },
+		{ type: 'listing.updated' },
+		{ type: 'listing.deleted', listingId: 'l1' },
+		{ type: 'session.revoked', reason: 'EXPIRED' }
+	])
+		assert.throws(() => serializeServerEvent(event as ServerEvent), JSON.stringify(event));
+});
+
+test('NFR-SEC-04: a received frame is reduced to the declared fields', () => {
+	const received = parseServerEvent(
 		JSON.stringify({
 			type: 'message.created',
 			conversationId: 'c1',
@@ -39,10 +80,7 @@ test('NFR-SEC-04: an event carries ids and a reason only, never private text', (
 			email: 'student@kaist.ac.kr'
 		})
 	);
-	assert.deepEqual(leaked, { type: 'message.created', conversationId: 'c1', messageId: 'm1' });
-	for (const event of samples)
-		for (const key of Object.keys(event))
-			assert.match(key, /^(type|reason|[a-z]+Id)$/, `${event.type}.${key}`);
+	assert.deepEqual(received, { type: 'message.created', conversationId: 'c1', messageId: 'm1' });
 });
 
 test('a frame that is not a known event is rejected', () => {

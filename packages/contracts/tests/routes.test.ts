@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+	PageQuerySchema,
 	buildPath,
 	buildQueryString,
 	routeUrl,
@@ -38,10 +39,26 @@ test('a query string leaves out undefined, null and empty values', () => {
 	);
 });
 
-test('a route URL is the API prefix, the filled path and the query', () => {
+const listParts = {
+	method: 'GET',
+	path: '/things/:id/parts',
+	auth: 'user',
+	status: 200,
+	response: 'page',
+	query: PageQuerySchema,
+	errors: []
+} as const satisfies RouteSpec;
+
+test('a route URL is the API prefix, the filled path and the schema query', () => {
+	assert.equal(routeUrl(getThing, { id: '1', partId: '2' }), '/api/v1/things/1/parts/2');
+	assert.equal(routeUrl(listParts, { id: '1' }), '/api/v1/things/1/parts');
 	assert.equal(
-		routeUrl(getThing, { id: '1', partId: '2' }, { limit: 5 }),
-		'/api/v1/things/1/parts/2?limit=5'
+		routeUrl(listParts, { id: '1' }, { limit: 5, cursor: 'a b' }),
+		'/api/v1/things/1/parts?limit=5&cursor=a+b'
+	);
+	assert.equal(
+		routeUrl(listParts, { id: '1' }, { limit: '5', cursor: undefined }),
+		'/api/v1/things/1/parts?limit=5'
 	);
 });
 

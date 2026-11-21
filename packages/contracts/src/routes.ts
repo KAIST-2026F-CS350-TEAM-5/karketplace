@@ -171,11 +171,18 @@ export function buildQueryString(query: Readonly<Record<string, unknown>> | unde
 	return text ? `?${text}` : '';
 }
 
-/** Full same-origin URL: `/api/v1` + filled path + query string. */
-export function routeUrl<R extends RouteSpec>(
+/** A `Q` that is an `Allowed` and has no key `Allowed` lacks. */
+type Exactly<Allowed, Q> = Allowed & Q & { readonly [K in Exclude<keyof Q, keyof Allowed>]: never };
+
+/**
+ * Full same-origin URL: `/api/v1` + filled path + query string. `query` is the input of the
+ * route's query schema: a field the schema does not read, a value of the wrong type or an untyped
+ * record is a type error, and a route without a query schema takes no query.
+ */
+export function routeUrl<R extends RouteSpec, Q = RouteQueryInput<R>>(
 	route: R,
 	params: PathParams<R['path']>,
-	query?: RouteQueryInput<R> | Readonly<Record<string, unknown>>
+	query?: Exactly<RouteQueryInput<R>, Q>
 ): string {
 	return `${API_PREFIX}${buildPath(route, params)}${buildQueryString(query as Record<string, unknown> | undefined)}`;
 }

@@ -105,7 +105,11 @@ export function parseServerEvent(frame: string): ServerEvent | null {
 	return result.success ? result.output : null;
 }
 
-/** Serialize an event for sending (API side). */
+/**
+ * Serialize an event for sending (API side). The frame is built from the schema's output, so only
+ * the declared fields of that event type reach the wire, whatever else the value carries. A value
+ * that is not a valid event (for example an empty id) throws instead of being sent.
+ */
 export function serializeServerEvent(event: ServerEvent): string {
-	return JSON.stringify(event);
+	return JSON.stringify(v.parse(ServerEventSchema, event));
 }

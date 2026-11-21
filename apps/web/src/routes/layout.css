@@ -2,10 +2,22 @@
 @import 'tw-animate-css';
 @import '../lib/styles/tokens.css';
 
+@font-face {
+	font-family: 'Google Sans Flex';
+	font-style: normal;
+	font-weight: 400 700;
+	font-display: swap;
+	src: url('/fonts/google-sans-flex-latin.woff2') format('woff2');
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @theme inline {
 	--font-sans:
-		'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
-		'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', 'Segoe UI', sans-serif;
+		'Google Sans Flex', 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+		system-ui, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', 'Segoe UI', sans-serif;
+	--color-brand: var(--brand);
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
 	--color-card: var(--card);
@@ -16,15 +28,20 @@
 	--color-primary-foreground: var(--primary-foreground);
 	--color-secondary: var(--secondary);
 	--color-secondary-foreground: var(--secondary-foreground);
+	--color-secondary-action: var(--secondary-action);
+	--color-secondary-action-foreground: var(--secondary-action-foreground);
 	--color-muted: var(--muted);
 	--color-muted-foreground: var(--muted-foreground);
 	--color-accent: var(--accent);
 	--color-accent-foreground: var(--accent-foreground);
+	--color-link: var(--link);
+	--color-disabled-foreground: var(--disabled-foreground);
 	--color-destructive: var(--destructive);
 	--color-danger-soft: var(--danger-soft);
 	--color-amber: var(--amber);
 	--color-amber-soft: var(--amber-soft);
 	--color-border: var(--border);
+	--color-field-border: var(--field-border);
 	--color-input: var(--input);
 	--color-ring: var(--ring);
 	--color-surface-strong: var(--surface-strong);

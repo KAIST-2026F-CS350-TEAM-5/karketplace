@@ -1,10 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import AppShell from '#lib/components/app/app-shell.svelte';
-	import PageHeader from '#lib/components/app/page-header.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
-	import { Badge } from '#lib/components/ui/badge/index.ts';
-	import * as Card from '#lib/components/ui/card/index.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
 
 	const gateway = useGateway();
@@ -15,29 +11,28 @@
 	<meta name="description" content="A marketplace for the KAIST community." />
 </svelte:head>
 
-<AppShell class="max-w-4xl">
-	{#snippet actions()}
+<main
+	class="flex min-h-dvh flex-col items-center justify-center gap-8 bg-brand px-5 py-12 text-white"
+>
+	<div class="flex flex-col items-center gap-3">
+		<span class="size-[5.375rem] rounded-[1.25rem] bg-[#d9d9d9]" aria-hidden="true"></span>
+		<h1 class="text-[2.5rem] leading-tight font-bold tracking-normal">Karketplace</h1>
+	</div>
+	<nav aria-label="Account" class="flex flex-wrap justify-center gap-2">
 		{#if gateway.session.status === 'authenticated'}
-			<Button href={resolve('/(app)/account')}>Your account</Button>
+			<Button href={resolve('/(app)/account')} variant="outline" class="rounded-full"
+				>Your account</Button
+			>
+			<Button href={resolve('/(app)/listings')} variant="outline" class="rounded-full"
+				>Browse listings</Button
+			>
 		{:else}
-			<Button href={resolve('/(auth)/login')} variant="ghost">Sign in</Button>
+			<Button href={resolve('/(auth)/login')} variant="outline" class="rounded-full">Sign in</Button
+			>
+			<Button
+				href={resolve('/(auth)/signup')}
+				class="rounded-full border-white bg-brand hover:bg-primary">Create an account</Button
+			>
 		{/if}
-	{/snippet}
-	<PageHeader title="Karketplace" description="Buy, sell and give away everyday campus items." />
-	<Card.Root id="about">
-		<Card.Header>
-			<div><Badge variant="secondary">KAIST community</Badge></div>
-			<Card.Title><h2>A marketplace close to home</h2></Card.Title>
-		</Card.Header>
-		<Card.Content class="max-w-2xl leading-relaxed text-muted-foreground">
-			<p>A place for KAIST students to sell, give away and find everyday things on campus.</p>
-		</Card.Content>
-		<Card.Footer>
-			{#if gateway.session.status === 'authenticated'}
-				<Button href={resolve('/(app)/listings')}>Browse listings</Button>
-			{:else}
-				<Button href={resolve('/(auth)/signup')}>Create an account</Button>
-			{/if}
-		</Card.Footer>
-	</Card.Root>
-</AppShell>
+	</nav>
+</main>

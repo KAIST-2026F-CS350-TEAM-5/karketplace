@@ -51,7 +51,7 @@
 	}
 </script>
 
-<section aria-labelledby="request-response-heading" class="space-y-3 rounded-xl bg-card p-4 sm:p-5">
+<section aria-labelledby="request-response-heading" class="space-y-3 border-t pt-4">
 	<h2 id="request-response-heading" class="font-semibold">Respond to this request</h2>
 	{#if conversationId}
 		<div bind:this={receipt} tabindex="-1">
@@ -86,7 +86,7 @@
 					/>
 				{/snippet}
 			</FormField>
-			<Button type="submit" disabled={send.pending}
+			<Button type="submit" size="lg" class="h-12 w-full rounded-full" disabled={send.pending}
 				>{send.pending ? 'Sending…' : 'Send response'}</Button
 			>
 		</form>

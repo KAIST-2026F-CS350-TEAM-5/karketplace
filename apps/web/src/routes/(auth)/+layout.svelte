@@ -1,15 +1,11 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import AppShell from '#lib/components/app/app-shell.svelte';
+	import AuthFrame from '#lib/components/auth/auth-frame.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 </script>
 
-{#if page.route.id === '/(auth)/login'}
+<AuthFrame signIn={page.route.id === '/(auth)/login'}>
 	{@render children()}
-{:else}
-	<AppShell class="max-w-lg">
-		{@render children()}
-	</AppShell>
-{/if}
+</AuthFrame>

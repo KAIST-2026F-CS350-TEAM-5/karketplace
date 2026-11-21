@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import '../lib/styles/tokens.css';
+@import '../lib/styles/marketplace.css';
 
 @font-face {
 	font-family: 'Google Sans Flex';

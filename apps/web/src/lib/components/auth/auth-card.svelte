@@ -15,7 +15,7 @@
 	} = $props();
 </script>
 
-<section class="rounded-2xl bg-card p-6 sm:p-8">
+<section class="w-full">
 	<PageHeader {title} {description} />
 	{@render children()}
 </section>

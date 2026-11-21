@@ -225,6 +225,7 @@ test('FR-DISC-02/03/04: search validates prices and restores filters, sorting an
 	await page.getByLabel('Condition', { exact: true }).selectOption('LIKE_NEW');
 	await page.getByLabel('Exchange type').selectOption('SALE');
 	await page.getByLabel('Sort by').selectOption('priceAsc');
+	await page.getByText('Price filters', { exact: true }).click();
 	await page.getByLabel('Minimum price (₩)').fill('10000');
 	const maximum = page.getByLabel('Maximum price (₩)');
 	await maximum.fill('5000');
@@ -254,7 +255,7 @@ test('FR-DISC-02/03/04: search validates prices and restores filters, sorting an
 	await expect(page.getByLabel('Sort by')).toHaveValue('priceAsc');
 	await expect(maximum).toHaveValue('15000');
 	await page.getByRole('link', { name: book.title }).click();
-	await expect(page.getByRole('heading', { name: book.title })).toBeVisible();
+	await expect(page.getByRole('heading', { name: book.title, level: 1 })).toBeVisible();
 	await page.getByRole('link', { name: 'Back to listings' }).click();
 	await expect(page.getByLabel('Category', { exact: true })).toHaveValue('BOOKS');
 	await page.getByRole('link', { name: 'Reset filters' }).click();
@@ -271,11 +272,15 @@ test('FR-DISC-05/06: detail displays the listing, switches its photos and handle
 	const response = await page.goto('/listings/' + book.id);
 	expect(response?.headers()['cache-control']).toContain('no-store');
 	expect(await response?.text()).not.toContain(book.title);
-	await expect(page.getByRole('heading', { name: book.title })).toBeVisible();
+	await expect(page.getByRole('heading', { name: book.title, level: 1 })).toBeVisible();
 	await expect(page.getByText(book.description)).toBeVisible();
 	await expect(page.getByText(book.owner.displayName)).toBeVisible();
-	await expect(page.getByText('₩12,000')).toBeVisible();
-	await expect(page.getByText('Available', { exact: true })).toBeVisible();
+	await expect(
+		page.getByRole('region', { name: 'Listing details' }).getByText('₩12,000')
+	).toBeVisible();
+	await expect(
+		page.getByRole('region', { name: 'Listing details' }).getByText('Available', { exact: true })
+	).toBeVisible();
 	const first = page.getByRole('img', { name: book.images[0].alt });
 	await expect(first).toHaveJSProperty('naturalWidth', 1);
 	const second = page.getByRole('button', { name: 'Show photo 2 of 2' });
@@ -316,5 +321,5 @@ test('FR-DISC-01/06: discovery shows empty results and offers retry after read f
 	).toBeVisible();
 	api.failDetail = false;
 	await page.getByRole('button', { name: 'Try again' }).click();
-	await expect(page.getByRole('heading', { name: book.title })).toBeVisible();
+	await expect(page.getByRole('heading', { name: book.title, level: 1 })).toBeVisible();
 });

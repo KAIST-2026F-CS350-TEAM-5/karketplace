@@ -24,7 +24,7 @@
 	import { useGateway } from '#lib/gateway/context.ts';
 	import { CATEGORY_LABELS, CONDITION_LABELS, EXCHANGE_TYPE_LABELS } from './listing-display.ts';
 	import ListingPhotoPicker from './listing-photo-picker.svelte';
-	import ListingSelect from './listing-select.svelte';
+	import ChoiceButtons from '#lib/components/app/choice-buttons.svelte';
 
 	let {
 		listing,
@@ -99,6 +99,9 @@
 		await tick();
 		if (lifetime.signal.aborted) return;
 		const target =
+			form.querySelector<HTMLElement>(
+				'.market-editor-fields :is([aria-invalid="true"], [data-choice-invalid="true"])'
+			) ??
 			form.querySelector<HTMLElement>('[aria-invalid="true"]') ??
 			form.querySelector<HTMLElement>('[data-listing-error]');
 		target?.focus();
@@ -163,7 +166,7 @@
 	novalidate
 	onsubmit={submit}
 	aria-busy={pending || reloading}
-	class="space-y-5 rounded-2xl bg-card p-4 sm:p-6"
+	class="mx-auto max-w-5xl space-y-4"
 >
 	{#if failure}
 		<div data-listing-error tabindex="-1">
@@ -179,43 +182,61 @@
 		</div>
 	{/if}
 	{#if reloadError}<FormAlert>{reloadError.message}</FormAlert>{/if}
-	<fieldset disabled={pending || reloading || disabled} class="min-w-0 space-y-5">
-		<FormField id="listing-title" label="Title" error={errors.title}>
-			{#snippet children({ id, describedBy, invalid })}
-				<Input
-					{id}
-					name="title"
-					value={initial?.title ?? ''}
-					maxlength={LISTING_TITLE_MAX}
-					required
-					aria-describedby={describedBy}
-					aria-invalid={invalid}
-				/>
-			{/snippet}
-		</FormField>
-		<div class="grid gap-4 sm:grid-cols-2">
-			<ListingSelect
+	<fieldset
+		disabled={pending || reloading || disabled}
+		class="market-editor market-editor--with-photos"
+	>
+		<div class="market-editor-photo">
+			<ListingPhotoPicker bind:photos error={errors.images} {uploading} />
+		</div>
+		<div class="market-editor-fields">
+			<FormField id="listing-title" label="Title" error={errors.title}>
+				{#snippet children({ id, describedBy, invalid })}
+					<Input
+						{id}
+						name="title"
+						placeholder="Title here"
+						value={initial?.title ?? ''}
+						maxlength={LISTING_TITLE_MAX}
+						required
+						aria-describedby={describedBy}
+						aria-invalid={invalid}
+					/>
+				{/snippet}
+			</FormField>
+			<FormField id="listing-description" label="Description" error={errors.description}>
+				{#snippet children({ id, describedBy, invalid })}
+					<Textarea
+						{id}
+						name="description"
+						placeholder="Explain your item"
+						value={initial?.description ?? ''}
+						maxlength={LISTING_DESCRIPTION_MAX}
+						required
+						aria-describedby={describedBy}
+						aria-invalid={invalid}
+					/>
+				{/snippet}
+			</FormField>
+			<ChoiceButtons
 				name="category"
 				label="Category"
 				options={CATEGORY_LABELS}
 				value={initial?.category ?? ''}
-				emptyLabel="Choose a category"
 				error={errors.category}
 			/>
-			<ListingSelect
+			<ChoiceButtons
 				name="condition"
 				label="Condition"
 				options={CONDITION_LABELS}
 				value={initial?.condition ?? ''}
-				emptyLabel="Choose a condition"
 				error={errors.condition}
 			/>
-			<ListingSelect
+			<ChoiceButtons
 				name="exchangeType"
 				label="Exchange type"
 				options={EXCHANGE_TYPE_LABELS}
-				value={exchangeType}
-				onchange={(event) => (exchangeType = event.currentTarget.value)}
+				bind:value={exchangeType}
 				error={errors.exchangeType}
 			/>
 			{#if exchangeType === 'SALE'}
@@ -234,23 +255,9 @@
 				</FormField>
 			{/if}
 		</div>
-		<FormField id="listing-description" label="Description" error={errors.description}>
-			{#snippet children({ id, describedBy, invalid })}
-				<Textarea
-					{id}
-					name="description"
-					value={initial?.description ?? ''}
-					maxlength={LISTING_DESCRIPTION_MAX}
-					required
-					aria-describedby={describedBy}
-					aria-invalid={invalid}
-				/>
-			{/snippet}
-		</FormField>
-		<ListingPhotoPicker bind:photos error={errors.images} {uploading} />
 	</fieldset>
 
-	<div class="flex flex-wrap justify-end gap-2">
+	<div class="market-editor-actions">
 		<Button href={cancelHref} variant="ghost" disabled={pending || reloading}>Cancel</Button>
 		<Button type="submit" disabled={pending || reloading || disabled}>
 			{uploading

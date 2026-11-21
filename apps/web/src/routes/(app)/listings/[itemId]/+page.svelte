@@ -3,6 +3,8 @@
 	import { page } from '$app/state';
 	import { parseListingSearch, withListingSearch } from '#lib/client/listing-search.ts';
 	import { createQuery } from '#lib/client/query.svelte.ts';
+	import DesignIcon from '#lib/components/app/design-icon.svelte';
+	import { marketAge } from '#lib/components/app/market-age.ts';
 	import PageHeader from '#lib/components/app/page-header.svelte';
 	import PageSkeleton from '#lib/components/app/page-skeleton.svelte';
 	import StatePanel from '#lib/components/app/state-panel.svelte';
@@ -33,7 +35,6 @@
 		() => ['listing', id],
 		(signal) => gateway.getListing(id, signal)
 	);
-	const date = new Intl.DateTimeFormat('en-KR', { dateStyle: 'medium', timeZone: 'Asia/Seoul' });
 </script>
 
 <svelte:head>
@@ -54,42 +55,47 @@
 	</StatePanel>
 {:else if listing.current.status === 'ready'}
 	{@const item = listing.current.data}
-	<PageHeader title={item.title} {back}>
-		{#snippet meta()}
-			<div class="flex flex-wrap items-center gap-2">
-				<ListingStatus status={item.status} />
-				<span class="text-sm text-muted-foreground">{EXCHANGE_TYPE_LABELS[item.exchangeType]}</span>
+	<div class="market-surface overflow-hidden">
+		<div class="relative">
+			{#key item.id}<ListingGallery images={item.images} title={item.title} />{/key}
+			<a
+				href={back.href}
+				class="absolute top-3 left-3 inline-flex min-h-10 items-center rounded-full bg-background px-3 text-sm font-semibold shadow-sm"
+				>{back.label}</a
+			>
+		</div>
+		<div class="flex items-center gap-3 border-b px-5 py-3">
+			<DesignIcon name="avatar" />
+			<div class="min-w-0">
+				<p class="font-semibold wrap-anywhere">{item.owner.displayName}</p>
+				<time datetime={item.createdAt} class="text-sm text-muted-foreground"
+					>{marketAge(item.createdAt)}</time
+				>
 			</div>
-		{/snippet}
-	</PageHeader>
-	<div class="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-		{#key item.id}
-			<ListingGallery images={item.images} title={item.title} />
-		{/key}
-		<div class="min-w-0 space-y-6">
-			<p class="text-2xl font-semibold">{listingPrice(item)}</p>
-			<dl class="grid grid-cols-2 gap-4 rounded-xl bg-card p-4 text-sm">
+		</div>
+		<div class="min-w-0 space-y-4 p-5">
+			<div class="space-y-2">
+				<h1 class="text-2xl leading-tight font-bold wrap-anywhere">{item.title}</h1>
+				<p class="text-2xl font-bold">{listingPrice(item)}</p>
+				<div class="flex flex-wrap items-center gap-2">
+					<ListingStatus status={item.status} />
+					<span class="text-sm text-muted-foreground"
+						>{EXCHANGE_TYPE_LABELS[item.exchangeType]}</span
+					>
+				</div>
+			</div>
+			<dl class="grid grid-cols-2 gap-4 text-sm">
 				<div>
 					<dt class="text-muted-foreground">Category</dt>
-					<dd class="font-medium">{CATEGORY_LABELS[item.category]}</dd>
+					<dd>{CATEGORY_LABELS[item.category]}</dd>
 				</div>
 				<div>
 					<dt class="text-muted-foreground">Condition</dt>
-					<dd class="font-medium">{CONDITION_LABELS[item.condition]}</dd>
-				</div>
-				<div class="min-w-0">
-					<dt class="text-muted-foreground">{item.exchangeType === 'SALE' ? 'Seller' : 'Giver'}</dt>
-					<dd class="font-medium wrap-anywhere">{item.owner.displayName}</dd>
-				</div>
-				<div>
-					<dt class="text-muted-foreground">Posted</dt>
-					<dd class="font-medium">
-						<time datetime={item.createdAt}>{date.format(new Date(item.createdAt))}</time>
-					</dd>
+					<dd>{CONDITION_LABELS[item.condition]}</dd>
 				</div>
 			</dl>
 			<section class="space-y-2">
-				<h2 class="text-base font-semibold">Description</h2>
+				<h2 class="sr-only">Description</h2>
 				<p class="leading-relaxed wrap-anywhere whitespace-pre-line text-muted-foreground">
 					{item.description}
 				</p>

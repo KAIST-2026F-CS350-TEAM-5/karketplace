@@ -24,7 +24,12 @@
 
 <div class="space-y-2">
 	{#if open.error}<FormAlert>{open.error.message}</FormAlert>{/if}
-	<Button disabled={open.pending || restricted} onclick={openConversation}>
+	<Button
+		size="lg"
+		class="h-12 w-full rounded-full"
+		disabled={open.pending || restricted}
+		onclick={openConversation}
+	>
 		{open.pending ? 'Opening conversation…' : label}
 	</Button>
 	{#if restricted}

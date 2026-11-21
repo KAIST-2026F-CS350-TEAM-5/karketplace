@@ -184,9 +184,18 @@ async function mockEditor(
 
 async function fillNewListing(page: Page, exchangeType: 'SALE' | 'GIVEAWAY') {
 	await page.getByLabel('Title', { exact: true }).fill('Campus desk lamp');
-	await page.getByLabel('Category', { exact: true }).selectOption('ELECTRONICS');
-	await page.getByLabel('Condition', { exact: true }).selectOption('USED');
-	await page.getByLabel('Exchange type').selectOption(exchangeType);
+	await page
+		.locator('label')
+		.filter({ has: page.locator('input[name="category"][value="ELECTRONICS"]') })
+		.click();
+	await page
+		.locator('label')
+		.filter({ has: page.locator('input[name="condition"][value="USED"]') })
+		.click();
+	await page
+		.locator('label')
+		.filter({ has: page.locator('input[name="exchangeType"][value="' + exchangeType + '"]') })
+		.click();
 	if (exchangeType === 'SALE') await page.getByLabel('Price (₩)').fill('12000');
 	await page.getByLabel('Description', { exact: true }).fill('A bright lamp for studying.');
 }
@@ -224,7 +233,7 @@ test('FR-LIST-01/02/04/08: the sale editor validates inputs and publishes ordere
 		button.form?.requestSubmit();
 		button.form?.requestSubmit();
 	});
-	await expect(page.getByRole('heading', { name: 'Campus desk lamp' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Campus desk lamp', level: 1 })).toBeVisible();
 	expect(server.uploads).toEqual(['back.png', 'front.png']);
 	expect(server.creates).toHaveLength(1);
 	expect(server.creates[0]).toMatchObject({
@@ -258,7 +267,9 @@ test('FR-LIST-03/09: failed giveaway uploads keep the draft and reuse successful
 	expect(server.creates).toHaveLength(0);
 	server.failedUpload = '';
 	await publish.click();
-	await expect(page.getByText('Free', { exact: true })).toBeVisible();
+	await expect(
+		page.getByRole('region', { name: 'Listing details' }).getByText('Free', { exact: true })
+	).toBeVisible();
 	expect(server.uploads).toEqual(['front.png', 'back.png', 'back.png']);
 	expect(server.creates[0]).toMatchObject({ exchangeType: 'GIVEAWAY', price: null });
 });
@@ -314,7 +325,7 @@ test('FR-LIST-05: an edit preserves its input across focus and a stale version u
 	await expect(title).toHaveValue('Edited somewhere else');
 	await title.fill('Final edited lamp');
 	await save.click();
-	await expect(page.getByRole('heading', { name: 'Final edited lamp' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Final edited lamp', level: 1 })).toBeVisible();
 	expect(server.edits).toEqual(['"1"', '"2"']);
 	expect(server.listing.images[0].id).toBe('original-photo');
 });
@@ -326,7 +337,9 @@ test('FR-LIST-05/07: non-owners cannot edit and reserved items can be removed on
 }) => {
 	const server = await mockEditor(context, baseURL, 'RESERVED');
 	await page.goto('/listings/peer-lamp');
-	await expect(page.getByRole('heading', { name: 'Another student’s lamp' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: 'Another student’s lamp', level: 1 })
+	).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Edit listing' })).toHaveCount(0);
 	await page.goto('/listings/peer-lamp/edit');
 	await expect(page.getByRole('alert')).toContainText('Only the student who posted the listing');

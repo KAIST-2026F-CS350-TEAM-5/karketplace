@@ -113,10 +113,9 @@ test('FR-MSG-01–06: read, retry, live delivery, reconnect and thread closure',
 	await expect(conversation).toContainText('Desk lamp');
 	await conversation.click();
 	await expect(page.getByRole('heading', { name: buyer.displayName })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Listing · Desk lamp' })).toHaveAttribute(
-		'href',
-		'/listings/lamp'
-	);
+	await expect(
+		page.getByRole('link', { name: 'Listing · Desk lamp', exact: true })
+	).toHaveAttribute('href', '/listings/lamp');
 	const history = page.getByRole('log', { name: 'Message history' });
 	await expect(history).toContainText(incoming.body);
 	await expect.poll(() => readAttempts).toBe(1);

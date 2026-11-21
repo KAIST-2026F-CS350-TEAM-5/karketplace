@@ -11,11 +11,11 @@
 	<ListingPhoto
 		image={active}
 		alt={active?.alt.trim() || title}
-		class="aspect-[4/3] rounded-2xl"
+		class="aspect-square max-h-[34rem]"
 		eager
 	/>
 	{#if images.length > 1}
-		<ul class="flex gap-2 overflow-x-auto p-1" aria-label="Listing photos">
+		<ul class="flex gap-2 overflow-x-auto px-5 pt-1 pb-2" aria-label="Listing photos">
 			{#each images as image, i (image.id)}
 				<li class="shrink-0">
 					<button

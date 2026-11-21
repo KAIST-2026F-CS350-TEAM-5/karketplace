@@ -96,7 +96,7 @@
 	}
 </script>
 
-<div class="space-y-4">
+<div class="flex min-h-0 flex-1 flex-col">
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (Make the scrollable history keyboard accessible.) -->
 	<div
 		bind:this={history}
@@ -107,7 +107,7 @@
 			const box = event.currentTarget;
 			followsLatest = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
 		}}
-		class="max-h-[55dvh] min-h-40 overflow-y-auto rounded-xl border bg-card p-4"
+		class="market-history max-h-[55dvh] min-h-48 flex-1 overflow-y-auto p-4"
 	>
 		{#if thread.messages.length}
 			<ol class="space-y-4" aria-label="Messages">
@@ -115,11 +115,12 @@
 					{@const own = message.senderId === viewerId}
 					<li class="flex {own ? 'justify-end' : 'justify-start'}">
 						<div
+							data-own={own}
 							class="max-w-[90%] space-y-1 rounded-xl px-3 py-2 sm:max-w-[75%] {own
 								? 'bg-primary/10'
 								: 'bg-muted'}"
 						>
-							<p class="text-xs font-medium wrap-anywhere text-muted-foreground">
+							<p class="text-xs font-medium wrap-anywhere opacity-80">
 								{own ? 'You' : message.senderId ? counterpartName : 'Karketplace'}
 								·
 								<time datetime={message.createdAt}
@@ -138,13 +139,21 @@
 	{#if thread.lock}
 		<FormAlert tone="info" title="Read-only conversation">{lockMessage[thread.lock]}</FormAlert>
 	{:else}
-		<form method="post" novalidate onsubmit={submit} aria-busy={send.pending} class="space-y-3">
+		<form
+			method="post"
+			novalidate
+			onsubmit={submit}
+			aria-busy={send.pending}
+			class="market-composer flex flex-wrap items-end gap-2 p-3"
+		>
 			{#if send.error}<FormAlert>{send.error.message}</FormAlert>{/if}
-			<FormField id="message-body" label="Message" error={invalid}>
+			<FormField id="message-body" label="Message" error={invalid} hideLabel class="min-w-0 flex-1">
 				{#snippet children({ id, describedBy, invalid: hasError })}
 					<Textarea
 						{id}
 						name="body"
+						placeholder="Type message…"
+						class="min-h-11 rounded-[1.375rem] bg-muted"
 						bind:value={body}
 						maxlength={MESSAGE_MAX}
 						required
@@ -154,7 +163,7 @@
 					/>
 				{/snippet}
 			</FormField>
-			<Button type="submit" disabled={send.pending}
+			<Button type="submit" class="h-11 rounded-full" disabled={send.pending}
 				>{send.pending ? 'Sending…' : 'Send message'}</Button
 			>
 		</form>

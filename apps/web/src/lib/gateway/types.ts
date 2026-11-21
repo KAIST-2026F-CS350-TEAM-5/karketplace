@@ -3,12 +3,14 @@ import type {
 	EmailInput,
 	GatewayError,
 	Listing,
+	ListingInput,
 	ListingSearch,
 	LoginInput,
 	PageEnvelope,
 	RegisterInput,
 	ResetPasswordInput,
 	Result,
+	UploadedImage,
 	VerifyEmailInput
 } from '@karketplace/contracts';
 import type { RequestOptions } from './transport';
@@ -36,6 +38,11 @@ export interface KarketplaceGateway {
 	resetPassword(input: ResetPasswordInput): Promise<Result<null>>;
 	searchListings(query: ListingSearch, signal: AbortSignal): Promise<Result<PageEnvelope<Listing>>>;
 	getListing(id: string, signal: AbortSignal): Promise<Result<Listing>>;
+	uploadListingImage(file: File, signal: AbortSignal): Promise<Result<UploadedImage>>;
+	createListing(input: ListingInput): Promise<Result<Listing>>;
+	updateListing(id: string, input: ListingInput, version: number): Promise<Result<Listing>>;
+	removeListing(id: string): Promise<Result<Listing>>;
+	completeListingExternally(id: string): Promise<Result<Listing>>;
 	request<T>(options: GatewayRequest): Promise<Result<T>>;
 	page<T>(options: GatewayRequest): Promise<Result<PageEnvelope<T>>>;
 	empty(options: GatewayRequest): Promise<Result<null>>;

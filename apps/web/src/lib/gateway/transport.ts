@@ -38,7 +38,7 @@ export const failure = (code: GatewayError['code'], message?: string): Result<ne
 	error: { code, message: message ?? MESSAGES[code as keyof typeof MESSAGES] ?? MESSAGES.UNKNOWN }
 });
 
-/** JSON transport only. It never retries, aggregates pages, or silently replays writes. */
+/** JSON responses and multipart uploads. It never retries or aggregates pages. */
 export class Transport {
 	#fetch: typeof fetch;
 	#prefix: () => string;
@@ -84,7 +84,7 @@ export class Transport {
 	async #send(options: RequestOptions): Promise<Result<unknown>> {
 		const method = options.method ?? 'GET';
 		const headers: Record<string, string> = { Accept: 'application/json' };
-		let body: string | undefined;
+		let body: BodyInit | undefined;
 		let url: string;
 		try {
 			const prefix = this.#prefix();
@@ -100,7 +100,9 @@ export class Transport {
 				if (value !== null && value !== undefined) query.set(key, String(value));
 			}
 			url = prefix.replace(/\/$/, '') + options.path + (query.size ? `?${query}` : '');
-			if (options.body !== undefined) {
+			if (options.body instanceof FormData) {
+				body = options.body;
+			} else if (options.body !== undefined) {
 				headers['Content-Type'] = 'application/json';
 				body = JSON.stringify(options.body);
 			}

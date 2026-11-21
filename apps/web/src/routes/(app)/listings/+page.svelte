@@ -26,7 +26,11 @@
 
 <svelte:head><title>Listings · Karketplace</title></svelte:head>
 
-<PageHeader title="Listings" description="Items KAIST students are selling or giving away." />
+<PageHeader title="Listings" description="Items KAIST students are selling or giving away.">
+	{#snippet actions()}
+		<Button href={withListingSearch(resolve('/(app)/listings/new'), search)}>New listing</Button>
+	{/snippet}
+</PageHeader>
 
 <div class="space-y-6">
 	{#key firstPage}

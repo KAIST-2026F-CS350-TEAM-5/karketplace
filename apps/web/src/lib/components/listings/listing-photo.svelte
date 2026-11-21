@@ -10,7 +10,7 @@
 		eager = false,
 		class: className
 	}: {
-		image: ListingImage | undefined;
+		image: Pick<ListingImage, 'id'> | undefined;
 		alt?: string;
 		eager?: boolean;
 		class?: string;

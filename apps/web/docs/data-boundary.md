@@ -9,7 +9,7 @@ Each application root owns one `HttpGateway` and one TanStack Query client, inst
 | Location                              | Responsibility                                                               |
 | ------------------------------------- | ---------------------------------------------------------------------------- |
 | `packages/contracts`                  | Draft response models, result/error types and HTTP envelopes                 |
-| `lib/gateway/transport.ts`            | Same-origin JSON requests, response envelopes and safe transport failures    |
+| `lib/gateway/transport.ts`            | Same-origin JSON and multipart requests, envelopes and safe transport errors |
 | `lib/gateway/http-gateway.svelte.ts`  | Session generation, stale-result rejection and mutation revision             |
 | `lib/gateway/context.ts`              | Per-component-tree gateway access; no global instance                        |
 | `lib/client/query.svelte.ts`          | Private query keys, owner-tagged results and loading/error presentation      |
@@ -34,6 +34,9 @@ confirmed response. Password reset and notifications from another tab trigger a 
 check. Those tab notifications carry only a change signal. A failed check shows a retry state
 and keeps private content hidden. The auth forms send credentials directly to the gateway, so
 passwords and temporary codes never enter TanStack's mutation cache.
+
+A visibility or reconnect check keeps an open editor in place when the API confirms the same
+account and role. Account changes retire previous data and failed checks still require a retry.
 
 The server redirects a protected page request without a session cookie to sign in. The browser
 gate then waits for the API to validate the cookie before it renders protected content. Future

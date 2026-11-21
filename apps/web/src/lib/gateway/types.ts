@@ -1,4 +1,6 @@
 import type {
+	ConversationDetail,
+	ConversationSummary,
 	CurrentUser,
 	EmailInput,
 	GatewayError,
@@ -6,6 +8,7 @@ import type {
 	ListingInput,
 	ListingSearch,
 	LoginInput,
+	Message,
 	PageEnvelope,
 	RegisterInput,
 	ResetPasswordInput,
@@ -29,6 +32,7 @@ export type SessionState =
 	| { status: 'anonymous' }
 	| { status: 'authenticated'; user: CurrentUser };
 export type GatewayRequest = RequestOptions & { auth?: 'public' | 'user' };
+export type SendMessageInput = { body: string; clientMessageId: string };
 
 /** Client boundary. The API validates accounts and authorizes protected requests. */
 export interface KarketplaceGateway {
@@ -62,5 +66,13 @@ export interface KarketplaceGateway {
 	updateRequest(id: string, input: RequestInput): Promise<Result<ItemRequest>>;
 	changeRequest(id: string, command: RequestCommand): Promise<Result<ItemRequest>>;
 	respondToRequest(id: string, message: string): Promise<Result<RequestResponse>>;
+	listConversations(
+		cursor: string | undefined,
+		signal: AbortSignal
+	): Promise<Result<PageEnvelope<ConversationSummary>>>;
+	getConversation(id: string, signal: AbortSignal): Promise<Result<ConversationDetail>>;
+	openListingConversation(listingId: string): Promise<Result<{ conversationId: string }>>;
+	markConversationRead(id: string, signal: AbortSignal): Promise<Result<null>>;
+	sendMessage(id: string, input: SendMessageInput): Promise<Result<Message>>;
 	dispose(): void;
 }

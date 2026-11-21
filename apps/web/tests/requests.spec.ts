@@ -275,6 +275,10 @@ test('FR-REQ-04/07: a non-owner can send a private response and retains the mess
 		button.form?.requestSubmit();
 	});
 	await expect(page.getByText('Response sent', { exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Open conversation' })).toHaveAttribute(
+		'href',
+		'/conversations/request-conversation'
+	);
 	expect(server.responses).toEqual(['I can give you my physics book.']);
 	expect(server.responseAttempts).toBe(2);
 	expect(new URL(page.url()).pathname).toBe(requestPath(sooner.id));

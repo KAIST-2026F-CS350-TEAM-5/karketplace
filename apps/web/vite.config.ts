@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => {
 	const { KARKETPLACE_API_PROXY_TARGET: target } = loadEnv(mode, process.cwd(), 'KARKETPLACE_');
 	return {
 		// The browser sends same-origin requests and the proxy preserves their Origin header.
-		server: target ? { proxy: { '/api/v1': { target } } } : undefined,
+		server: target ? { proxy: { '/api/v1': { target }, '/ws': { target, ws: true } } } : undefined,
 		// Discover offline icon entry points together, before concurrent first-page requests.
 		optimizeDeps: {
 			include: [

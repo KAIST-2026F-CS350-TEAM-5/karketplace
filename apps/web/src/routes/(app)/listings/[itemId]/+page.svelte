@@ -6,6 +6,7 @@
 	import PageHeader from '#lib/components/app/page-header.svelte';
 	import PageSkeleton from '#lib/components/app/page-skeleton.svelte';
 	import StatePanel from '#lib/components/app/state-panel.svelte';
+	import OpenListingConversation from '#lib/components/conversations/open-listing-conversation.svelte';
 	import {
 		CATEGORY_LABELS,
 		CONDITION_LABELS,
@@ -96,6 +97,13 @@
 			{#if session.status === 'authenticated' && session.user.id === item.owner.id}
 				{#key item.id}
 					<ListingOwnerActions listing={item} {search} />
+				{/key}
+			{:else if item.status === 'AVAILABLE'}
+				{#key item.id}
+					<OpenListingConversation
+						listingId={item.id}
+						label={item.exchangeType === 'SALE' ? 'Message seller' : 'Message giver'}
+					/>
 				{/key}
 			{/if}
 		</div>

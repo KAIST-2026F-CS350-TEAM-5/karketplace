@@ -8,7 +8,8 @@ used items. Team 14 is the client and wrote the requirements; Team 5 designs and
 ## Development
 
 Use Node.js 26.13.1 (recorded in `.node-version`) and pnpm 12.5.1 (pinned in `package.json`).
-The workspace accepts Node.js 26.13.0 or later; local validation and CI use the recorded version.
+The workspace accepts Node.js 26.13.0 or later, and `pnpm install` refuses anything older; local
+validation and CI use the recorded version.
 
 ```sh
 pnpm install --frozen-lockfile

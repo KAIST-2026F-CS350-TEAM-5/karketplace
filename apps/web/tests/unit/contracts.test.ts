@@ -4,6 +4,7 @@ import {
 	isErrorEnvelope,
 	isServerErrorCode,
 	parseVersionEtag,
+	serviceToday,
 	versionEtag
 } from '@karketplace/contracts';
 
@@ -35,4 +36,9 @@ test('version tags reject malformed or unsafe concurrency values', () => {
 		assert.equal(parseVersionEtag(tag), null);
 	assert.equal(versionEtag(3), '"3"');
 	assert.throws(() => versionEtag(-1));
+});
+
+test('request deadline validation uses midnight in Korea', () => {
+	assert.equal(serviceToday(new Date('2026-11-20T14:59:59.999Z')), '2026-11-20');
+	assert.equal(serviceToday(new Date('2026-11-20T15:00:00.000Z')), '2026-11-21');
 });

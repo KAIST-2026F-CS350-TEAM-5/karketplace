@@ -13,3 +13,6 @@ action. The server remains responsible for ownership, roles and every business r
 Consumers import from `@karketplace/contracts`. TypeScript reads the source types; runtime
 imports use `dist`, built before the web app by the workspace's dependency order. `pnpm dev`
 first builds this package, then watches it alongside the web client.
+
+`request.ts` contains item-request paths, inputs and search parameters, the response receipt
+and the Korea-time calendar date helper.

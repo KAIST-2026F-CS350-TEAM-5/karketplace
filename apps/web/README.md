@@ -45,6 +45,18 @@ The public home links to `/signup` and `/login`. Successful sign-in opens `/acco
 student can confirm their session and sign out. Production serves `/api/v1` through its same-origin
 reverse proxy. Browser tests provide their own API fixture and run without backend services.
 
+## Item requests
+
+Open **Requests** after signing in. Search the active board by keyword, category or desired
+condition. Sort by newest, nearest deadline or highest budget. The board keeps the applied filters
+and API cursor in the URL when you open a request.
+
+Posting a request requires a description. Title, category, maximum budget, desired condition and
+deadline are optional. The API uses Korea time to expire requests. Requesters can edit active
+requests and confirm fulfillment, cancellation or removal. Other students can respond to an
+active request with a message. The API creates or reuses a private conversation and the detail
+page confirms the response.
+
 ## Listing discovery
 
 After signing in, open **Listings** from the shared navigation. The browse and detail pages use

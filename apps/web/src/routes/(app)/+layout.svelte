@@ -22,6 +22,11 @@
 			current: page.route.id?.startsWith('/(app)/listings') ?? false
 		},
 		{
+			label: 'Requests',
+			href: resolve('/(app)/requests'),
+			current: page.route.id?.startsWith('/(app)/requests') ?? false
+		},
+		{
 			label: 'Account',
 			href: resolve('/(app)/account'),
 			current: page.route.id === '/(app)/account'

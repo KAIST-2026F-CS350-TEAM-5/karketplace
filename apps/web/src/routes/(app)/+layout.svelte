@@ -27,6 +27,11 @@
 			current: page.route.id?.startsWith('/(app)/requests') ?? false
 		},
 		{
+			label: 'Messages',
+			href: resolve('/(app)/conversations'),
+			current: page.route.id?.startsWith('/(app)/conversations') ?? false
+		},
+		{
 			label: 'Account',
 			href: resolve('/(app)/account'),
 			current: page.route.id === '/(app)/account'

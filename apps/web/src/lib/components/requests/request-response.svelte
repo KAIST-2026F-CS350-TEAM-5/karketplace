@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { resolve } from '$app/paths';
 	import { MESSAGE_MAX, type GatewayError } from '@karketplace/contracts';
 	import { createAction } from '#lib/client/action.svelte.ts';
 	import FormAlert from '#lib/components/app/form-alert.svelte';
@@ -14,14 +15,14 @@
 		gateway.respondToRequest(id, body)
 	);
 	let message = $state('');
-	let sent = $state(false);
+	let conversationId = $state<string>();
 	let invalid = $state<string>();
 	let failure = $state.raw<GatewayError | null>(null);
 	let receipt = $state<HTMLElement>();
 
 	async function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
 		event.preventDefault();
-		if (sent || send.pending) return;
+		if (conversationId || send.pending) return;
 		const form = event.currentTarget;
 		const input = message.trim();
 		failure = null;
@@ -34,7 +35,7 @@
 			const result = await send.submit(requestId, input);
 			if (!result) return;
 			if (result.ok) {
-				sent = true;
+				conversationId = result.data.conversationId;
 				await tick();
 				receipt?.focus();
 				return;
@@ -52,12 +53,15 @@
 
 <section aria-labelledby="request-response-heading" class="space-y-3 rounded-xl bg-card p-4 sm:p-5">
 	<h2 id="request-response-heading" class="font-semibold">Respond to this request</h2>
-	{#if sent}
+	{#if conversationId}
 		<div bind:this={receipt} tabindex="-1">
 			<FormAlert tone="success" title="Response sent"
 				>Your message was sent to {requesterName}.</FormAlert
 			>
 		</div>
+		<Button href={resolve('/(app)/conversations/[conversationId]', { conversationId })}>
+			Open conversation
+		</Button>
 	{:else}
 		<form method="post" novalidate onsubmit={submit} aria-busy={send.pending} class="space-y-3">
 			{#if failure}

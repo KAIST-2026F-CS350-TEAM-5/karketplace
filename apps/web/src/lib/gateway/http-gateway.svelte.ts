@@ -6,12 +6,15 @@ import {
 	ROLES,
 	externalCompletionPath,
 	listingPath,
+	type ConversationDetail,
+	type ConversationSummary,
 	type CurrentUser,
 	type EmailInput,
 	type Listing,
 	type ListingInput,
 	type ListingSearch,
 	type LoginInput,
+	type Message,
 	type PageEnvelope,
 	type RegisterInput,
 	type ResetPasswordInput,
@@ -29,7 +32,10 @@ import {
 	type RequestSearch
 } from '@karketplace/contracts';
 import { Transport, failure, type RequestOptions } from './transport';
-import type { GatewayRequest, KarketplaceGateway, SessionState } from './types';
+import type { GatewayRequest, KarketplaceGateway, SendMessageInput, SessionState } from './types';
+
+const CONVERSATIONS_PATH = '/conversations';
+const conversationPath = (id: string) => `${CONVERSATIONS_PATH}/${encodeURIComponent(id)}` as const;
 
 export class HttpGateway implements KarketplaceGateway {
 	#session: SessionState = $state.raw({ status: 'checking' });
@@ -313,6 +319,35 @@ export class HttpGateway implements KarketplaceGateway {
 			path: `${requestPath(id)}/responses`,
 			method: 'POST',
 			body: { message }
+		});
+	}
+
+	listConversations(cursor: string | undefined, signal: AbortSignal) {
+		return this.page<ConversationSummary>({ path: CONVERSATIONS_PATH, query: { cursor }, signal });
+	}
+
+	getConversation(id: string, signal: AbortSignal) {
+		return this.request<ConversationDetail>({ path: conversationPath(id), signal });
+	}
+
+	openListingConversation(listingId: string) {
+		return this.request<{ conversationId: string }>({
+			path: CONVERSATIONS_PATH,
+			method: 'POST',
+			body: { listingId }
+		});
+	}
+
+	markConversationRead(id: string, signal: AbortSignal) {
+		const options = { path: `${conversationPath(id)}/read`, method: 'PUT', signal } as const;
+		return this.#run(options, () => this.#transport.empty(options), false);
+	}
+
+	sendMessage(id: string, input: SendMessageInput) {
+		return this.request<Message>({
+			path: `${conversationPath(id)}/messages`,
+			method: 'POST',
+			body: input
 		});
 	}
 }

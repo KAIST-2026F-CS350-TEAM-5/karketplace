@@ -4,6 +4,8 @@ packages:
 
 allowBuilds:
   esbuild: true
+  prisma: true
+  '@prisma/engines': true
 
 # Bits UI and its toolbelt use a Runed range from before Kit 3 support in 0.38.
 overrides:

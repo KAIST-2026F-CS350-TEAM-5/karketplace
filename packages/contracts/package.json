@@ -12,7 +12,8 @@
 	"scripts": {
 		"build": "tsc -p tsconfig.json",
 		"dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
-		"check": "tsc -p tsconfig.json --noEmit"
+		"check": "tsc -p tsconfig.json --noEmit",
+		"test:unit": "node --test tests/routes.test.ts tests/schemas.test.ts tests/events.test.ts"
 	},
 	"dependencies": {
 		"valibot": "1.5.0"

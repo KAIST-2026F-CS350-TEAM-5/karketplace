@@ -1,4 +1,4 @@
-/** Paths and request limits from the draft API. Authentication stays server-owned. */
+/** Authentication paths and inputs. Field limits are in `limits.ts`; the API owns every check. */
 export const AUTH_PATHS = {
 	register: '/auth/register',
 	verifyEmail: '/auth/verify-email',
@@ -9,16 +9,6 @@ export const AUTH_PATHS = {
 	resetPassword: '/auth/reset-password',
 	getMe: '/me'
 } as const;
-
-export const KAIST_EMAIL_PATTERN = /^[^\s@]+@([a-z0-9-]+\.)*kaist\.ac\.kr$/i;
-export const EMAIL_MAX = 254;
-export const NAME_MIN = 2;
-export const NAME_MAX = 50;
-export const PASSWORD_MIN = 8;
-export const PASSWORD_MAX_BYTES = 72;
-export const VERIFICATION_CODE_LENGTH = 6;
-export const VERIFICATION_CODE_PATTERN = /^\d{6}$/;
-export const VERIFICATION_RESEND_INTERVAL_SECONDS = 60;
 
 export interface EmailInput {
 	email: string;

@@ -4,7 +4,14 @@
 	"type": "module",
 	"packageManager": "pnpm@12.5.1",
 	"engines": {
-		"node": ">=24.12.0"
+		"node": ">=26.13.0"
+	},
+	"devEngines": {
+		"runtime": {
+			"name": "node",
+			"version": ">=26.13.0",
+			"onFail": "error"
+		}
 	},
 	"scripts": {
 		"dev": "pnpm --filter @karketplace/contracts build && pnpm -r --parallel dev",

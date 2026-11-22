@@ -145,6 +145,31 @@ test('FR-AUTH-07/08/11: guest deep link returns after sign-in and session restor
 	await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible();
 });
 
+test('responsive sign-in keeps labelled controls and the return path on a narrow phone', async ({
+	page,
+	context
+}) => {
+	await mockApi(context);
+	await page.setViewportSize({ width: 320, height: 700 });
+	await page.goto('/login?next=%2Faccount%3Fview%3Dmobile');
+	await expect(page.getByRole('heading', { name: 'Sign in' })).toBeAttached();
+	await expect(page.getByPlaceholder('Email')).toHaveAccessibleName('KAIST email');
+	await expect(page.getByPlaceholder('Password')).toHaveAccessibleName('Password');
+	await expect(page.getByRole('link', { name: 'Sign up', exact: true })).toHaveAttribute(
+		'href',
+		'/signup?next=%2Faccount%3Fview%3Dmobile'
+	);
+	await expect(page.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute(
+		'href',
+		'/forgot-password?next=%2Faccount%3Fview%3Dmobile'
+	);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+	await expect(page.getByLabel('KAIST email')).toBeFocused();
+	await signIn(page);
+	await expect(page).toHaveURL(/\/account\?view=mobile$/);
+});
+
 test('FR-AUTH-01–05/09: registration validates and focuses errors, then verification unlocks login', async ({
 	page,
 	context

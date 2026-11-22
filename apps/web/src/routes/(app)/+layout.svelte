@@ -17,22 +17,30 @@
 	const navigation = $derived<NavigationItem[]>([
 		{
 			label: 'Listings',
+			shortLabel: 'Listing',
+			designIcon: 'listing',
 			href: resolve('/(app)/listings'),
 			icon: ShoppingBagIcon,
 			current: page.route.id?.startsWith('/(app)/listings') ?? false
 		},
 		{
 			label: 'Requests',
+			shortLabel: 'Request',
+			designIcon: 'request',
 			href: resolve('/(app)/requests'),
 			current: page.route.id?.startsWith('/(app)/requests') ?? false
 		},
 		{
 			label: 'Messages',
+			shortLabel: 'Chats',
+			designIcon: 'chat',
 			href: resolve('/(app)/conversations'),
 			current: page.route.id?.startsWith('/(app)/conversations') ?? false
 		},
 		{
 			label: 'Account',
+			shortLabel: 'My',
+			designIcon: 'profile',
 			href: resolve('/(app)/account'),
 			current: page.route.id === '/(app)/account'
 		}

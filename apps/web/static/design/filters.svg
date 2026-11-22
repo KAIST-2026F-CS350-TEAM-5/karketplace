@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Component 6">
+<circle id="Ellipse 35" cx="18" cy="18" r="17.5" fill="white" stroke="#8A8A8A"/>
+<g id="Sliders" clip-path="url(#clip0_0_40)">
+<path id="Icon" d="M13.6364 22.9091V19.0909M13.6364 16.9091V13.0909M18 22.9091V18M18 15.8182V13.0909M22.3636 22.9091V20.1818M22.3636 18V13.0909M12 19.0909H15.2727M16.3636 15.8182H19.6364M20.7273 20.1818H24" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke="#1E1E1E"/>
+</g>
+</g>
+<defs>
+<clipPath id="clip0_0_40">
+<rect width="13.0909" height="13.0909" fill="white" transform="translate(11.4545 11.4545)"/>
+</clipPath>
+</defs>
+</svg>

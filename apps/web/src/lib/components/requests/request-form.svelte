@@ -22,7 +22,7 @@
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import { Textarea } from '#lib/components/ui/textarea/index.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
-	import RequestSelect from './request-select.svelte';
+	import ChoiceButtons from '#lib/components/app/choice-buttons.svelte';
 
 	let {
 		item,
@@ -72,7 +72,7 @@
 		}
 		await tick();
 		const target =
-			form.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+			form.querySelector<HTMLElement>('[aria-invalid="true"], [data-choice-invalid="true"]') ??
 			form.querySelector<HTMLElement>('[data-request-error]');
 		target?.focus();
 	}
@@ -83,12 +83,24 @@
 	onsubmit={submit}
 	novalidate
 	aria-busy={submitting}
-	class="space-y-5 rounded-2xl bg-card p-4 sm:p-6"
+	class="mx-auto max-w-3xl space-y-4"
 >
 	{#if failure}
 		<div data-request-error tabindex="-1"><FormAlert>{failure.message}</FormAlert></div>
 	{/if}
-	<fieldset disabled={submitting || disabled} class="min-w-0 space-y-5">
+	<fieldset disabled={submitting || disabled} class="market-editor-fields">
+		<FormField id="request-title" label="Title" error={errors.title} optional>
+			{#snippet children({ id, describedBy, invalid })}
+				<Input
+					{id}
+					name="title"
+					value={initial?.title ?? ''}
+					maxlength={REQUEST_TITLE_MAX}
+					aria-describedby={describedBy}
+					aria-invalid={invalid}
+				/>
+			{/snippet}
+		</FormField>
 		<FormField id="request-description" label="Description" error={errors.description}>
 			{#snippet children({ id, describedBy, invalid })}
 				<Textarea
@@ -102,36 +114,22 @@
 				/>
 			{/snippet}
 		</FormField>
-		<FormField id="request-title" label="Title" error={errors.title} optional>
-			{#snippet children({ id, describedBy, invalid })}
-				<Input
-					{id}
-					name="title"
-					value={initial?.title ?? ''}
-					maxlength={REQUEST_TITLE_MAX}
-					aria-describedby={describedBy}
-					aria-invalid={invalid}
-				/>
-			{/snippet}
-		</FormField>
-		<div class="grid gap-4 sm:grid-cols-2">
-			<RequestSelect
+		<div class="grid gap-5">
+			<ChoiceButtons
 				name="category"
 				label="Category"
 				options={CATEGORY_LABELS}
 				value={initial?.category ?? ''}
-				empty="Any category"
+				emptyLabel="Any category"
 				error={errors.category}
-				optional
 			/>
-			<RequestSelect
+			<ChoiceButtons
 				name="desiredCondition"
 				label="Desired condition"
 				options={CONDITION_LABELS}
 				value={initial?.desiredCondition ?? ''}
-				empty="Any condition"
+				emptyLabel="Any condition"
 				error={errors.desiredCondition}
-				optional
 			/>
 			<FormField id="request-budget" label="Maximum budget (₩)" error={errors.maxPrice} optional>
 				{#snippet children({ id, describedBy, invalid })}
@@ -166,7 +164,7 @@
 			</FormField>
 		</div>
 	</fieldset>
-	<div class="flex flex-wrap justify-end gap-2">
+	<div class="market-editor-actions">
 		<Button href={cancelHref} variant="ghost" disabled={submitting}>Cancel</Button>
 		<Button type="submit" disabled={submitting || disabled}>
 			{submitting ? 'Saving…' : initial ? 'Save changes' : 'Post request'}

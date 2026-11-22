@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import ConversationBrowser from '#lib/components/conversations/conversation-browser.svelte';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { principalKey, QUERY_ROOT } from '#lib/client/query.svelte.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
@@ -37,4 +39,11 @@
 	});
 </script>
 
-{@render children()}
+{#if page.params.conversationId}
+	<div class="market-split market-split--chat">
+		<aside class="market-desktop" aria-label="Message inbox"><ConversationBrowser sidebar /></aside>
+		<div>{@render children()}</div>
+	</div>
+{:else}
+	{@render children()}
+{/if}

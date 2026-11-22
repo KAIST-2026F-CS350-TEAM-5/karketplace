@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Component 7">
+<circle id="Ellipse 39" cx="22" cy="22" r="22" fill="#D9D9D9"/>
+<circle id="Ellipse 37" cx="22" cy="14" r="8" fill="#898989"/>
+<g id="Mask group">
+<mask id="mask0_0_21" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="44" height="44">
+<circle id="Ellipse 36" cx="22" cy="22" r="22" fill="#D9D9D9"/>
+</mask>
+<g mask="url(#mask0_0_21)">
+<ellipse id="Ellipse 38" cx="22.5" cy="41.5" rx="14.5" ry="17.5" fill="#898989"/>
+</g>
+</g>
+</g>
+</svg>

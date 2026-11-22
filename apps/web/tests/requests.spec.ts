@@ -228,8 +228,14 @@ test('FR-REQ-01/02: required description, optional fields, zero budget and deadl
 	await page.getByRole('link', { name: 'Edit request' }).click();
 	await expect(description).toHaveValue('I need a spare charger.');
 	await page.getByLabel(/^Title/).fill('Laptop charger wanted');
-	await page.getByLabel(/^Category/).selectOption('ELECTRONICS');
-	await page.getByLabel(/^Desired condition/).selectOption('USED');
+	await page
+		.locator('label')
+		.filter({ has: page.locator('input[name="category"][value="ELECTRONICS"]') })
+		.click();
+	await page
+		.locator('label')
+		.filter({ has: page.locator('input[name="desiredCondition"][value="USED"]') })
+		.click();
 	await page.getByLabel(/^Maximum budget/).fill('0');
 	const deadline = page.getByLabel(/^Deadline/);
 	await deadline.fill('2000-01-01');

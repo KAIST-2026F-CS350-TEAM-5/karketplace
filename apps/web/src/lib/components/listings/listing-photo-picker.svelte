@@ -9,6 +9,7 @@
 	} from '@karketplace/contracts';
 	import type { EditorPhoto } from '#lib/client/listing-editor.ts';
 	import FormAlert from '#lib/components/app/form-alert.svelte';
+	import DesignIcon from '#lib/components/app/design-icon.svelte';
 	import FormField from '#lib/components/app/form-field.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
@@ -75,23 +76,35 @@
 </script>
 
 <div class="space-y-4">
+	<h2 class="text-xl font-semibold">Photos</h2>
 	<FormField
 		id="listing-photos"
 		label="Photos"
+		hideLabel
 		{error}
 		description="Add {MIN_LISTING_IMAGES}–{MAX_LISTING_IMAGES} JPEG, PNG or WebP files up to {maxMegabytes} MB each. The first photo appears on the listing card."
 	>
 		{#snippet children({ id, describedBy, invalid })}
-			<Input
-				{id}
-				type="file"
-				accept={ACCEPTED_IMAGE_TYPES.join(',')}
-				multiple
-				onchange={select}
-				aria-describedby={describedBy}
-				aria-invalid={invalid}
-				class="h-auto min-h-9"
-			/>
+			<div class="relative w-fit rounded-xl focus-within:ring-2 focus-within:ring-ring">
+				<label
+					for={id}
+					class="flex size-27 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-field-border bg-background"
+					aria-hidden="true"
+				>
+					<DesignIcon name="add" />
+					<span class="text-sm text-muted-foreground">{photos.length}/{MAX_LISTING_IMAGES}</span>
+				</label>
+				<Input
+					{id}
+					type="file"
+					accept={ACCEPTED_IMAGE_TYPES.join(',')}
+					multiple
+					onchange={select}
+					aria-describedby={describedBy}
+					aria-invalid={invalid}
+					class="sr-only top-0 left-0"
+				/>
+			</div>
 		{/snippet}
 	</FormField>
 	{#if selectionErrors.length}

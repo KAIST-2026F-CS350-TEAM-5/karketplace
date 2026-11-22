@@ -8,6 +8,7 @@
 		error?: string | null;
 		description?: string;
 		optional?: boolean;
+		hideLabel?: boolean;
 		/** Receives the ids to wire into the control's aria attributes. */
 		children: Snippet<[{ id: string; describedBy: string | undefined; invalid: boolean }]>;
 		class?: string;
@@ -18,6 +19,7 @@
 		error,
 		description,
 		optional = false,
+		hideLabel = false,
 		children,
 		class: className
 	}: Props = $props();
@@ -30,7 +32,7 @@
 </script>
 
 <div class={['space-y-2', className]}>
-	<Label for={id} class="text-sm font-medium">
+	<Label for={id} class={hideLabel ? 'sr-only' : 'text-sm font-medium'}>
 		{label}
 		{#if optional}<span class="font-normal text-muted-foreground">(optional)</span>{/if}
 	</Label>

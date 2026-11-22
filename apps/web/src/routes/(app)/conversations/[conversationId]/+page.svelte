@@ -27,22 +27,24 @@
 
 <svelte:head><title>Conversation · Karketplace</title></svelte:head>
 
-<div class="max-w-3xl">
+<div class="market-thread">
 	{#if conversation.current.status === 'ready' && gateway.session.status === 'authenticated'}
 		{@const thread = conversation.current.data}
 		{@const viewerId = gateway.session.user.id}
 		{@const counterpart = viewerId === thread.owner.id ? thread.counterpart : thread.owner}
 		{@const subject = conversationSubject(thread.subject)}
-		<PageHeader title={counterpart.displayName} {back}>
-			{#snippet meta()}
-				<a
-					href={subject.href}
-					class="text-sm wrap-anywhere text-muted-foreground underline underline-offset-4 hover:text-foreground"
-				>
-					{subject.label} · {subject.title}
-				</a>
-			{/snippet}
-		</PageHeader>
+		<div class="border-b px-4 pt-4">
+			<PageHeader title={counterpart.displayName} {back}>
+				{#snippet meta()}
+					<a
+						href={subject.href}
+						class="text-sm wrap-anywhere text-muted-foreground underline underline-offset-4 hover:text-foreground"
+					>
+						{subject.label} · {subject.title}
+					</a>
+				{/snippet}
+			</PageHeader>
+		</div>
 		{#key viewerId + ':' + thread.id}
 			<ConversationThread {thread} {viewerId} counterpartName={counterpart.displayName} />
 		{/key}

@@ -8,6 +8,7 @@
 		options,
 		value,
 		emptyLabel,
+		filter = false,
 		error,
 		onchange
 	}: {
@@ -16,12 +17,13 @@
 		options: Readonly<Record<string, string>>;
 		value: string;
 		emptyLabel?: string;
+		filter?: boolean;
 		error?: string;
 		onchange?: HTMLSelectAttributes['onchange'];
 	} = $props();
 </script>
 
-<FormField id="listing-{name}" {label} {error}>
+<FormField id="listing-{name}" {label} {error} hideLabel={filter}>
 	{#snippet children({ id, describedBy, invalid })}
 		<select
 			{id}
@@ -30,7 +32,9 @@
 			{onchange}
 			aria-describedby={describedBy}
 			aria-invalid={invalid || undefined}
-			class="h-9 w-full min-w-0 rounded-4xl border border-transparent bg-input px-3 text-base text-foreground outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive md:text-sm"
+			class={filter
+				? "choice-chip w-full min-w-0 appearance-none bg-[url('/design/caret.svg')] bg-[right_0.75rem_center] bg-no-repeat pr-9 text-left focus-visible:border-ring aria-invalid:border-destructive"
+				: 'h-12 w-full min-w-0 rounded-lg border border-field-border bg-background px-3 text-foreground focus-visible:border-ring aria-invalid:border-destructive'}
 		>
 			{#if emptyLabel}<option value="">{emptyLabel}</option>{/if}
 			{#each Object.entries(options) as [key, option] (key)}

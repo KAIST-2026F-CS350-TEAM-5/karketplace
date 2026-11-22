@@ -9,6 +9,7 @@
 		requestRestriction
 	} from '#lib/client/request-board.ts';
 	import { withSearchParams } from '#lib/client/search-params.ts';
+	import DesignIcon from '#lib/components/app/design-icon.svelte';
 	import FormAlert from '#lib/components/app/form-alert.svelte';
 	import { CATEGORY_LABELS, CONDITION_LABELS, formatWon } from '#lib/components/app/item-labels.ts';
 	import PageHeader from '#lib/components/app/page-header.svelte';
@@ -57,7 +58,7 @@
 	></svelte:head
 >
 
-<div class="mx-auto max-w-3xl">
+<div class="market-surface space-y-3 p-5 sm:p-6">
 	{#if query.current.status === 'ready'}
 		{@const item = query.current.data}
 		{@const isOwner = item.requester.id === user?.id}
@@ -67,12 +68,12 @@
 				>{/snippet}
 		</PageHeader>
 		<div class="space-y-5">
+			<div class="flex items-center gap-3 border-b pb-3">
+				<DesignIcon name="avatar" />
+				<p class="font-semibold wrap-anywhere">{item.requester.displayName}</p>
+			</div>
 			<p class="leading-relaxed wrap-anywhere whitespace-pre-line">{item.description}</p>
-			<dl class="grid grid-cols-2 gap-4 rounded-xl bg-card p-4 text-sm sm:grid-cols-3">
-				<div class="min-w-0">
-					<dt class="text-muted-foreground">Requester</dt>
-					<dd class="font-medium wrap-anywhere">{item.requester.displayName}</dd>
-				</div>
+			<dl class="grid grid-cols-2 gap-4 rounded-xl bg-muted p-4 text-sm">
 				{#if item.category}<div>
 						<dt class="text-muted-foreground">Category</dt>
 						<dd class="font-medium">{CATEGORY_LABELS[item.category]}</dd>

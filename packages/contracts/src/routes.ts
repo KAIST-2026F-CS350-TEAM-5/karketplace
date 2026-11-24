@@ -26,7 +26,7 @@
  * Each feature adds its entries to the table together with its API module.
  */
 import type * as v from 'valibot';
-import type { TransactionDetail } from './domain.ts';
+import type { MyActivity, TransactionDetail } from './domain.ts';
 import type { ServerErrorCode } from './errors.ts';
 import { API_PREFIX, type ErrorBody } from './http.ts';
 import { ProposalSchema, toFieldErrors, type IssueLike } from './schemas.ts';
@@ -181,6 +181,23 @@ export const routes = {
 		response: 'data',
 		etag: true,
 		errors: ['NOT_FOUND', 'FORBIDDEN', 'CONFLICT']
+	}),
+	cancelTransaction: route<TransactionDetail>()({
+		method: 'POST',
+		path: '/transactions/:id/cancel',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		etag: true,
+		errors: ['NOT_FOUND', 'CONFLICT']
+	}),
+	getMyActivity: route<MyActivity>()({
+		method: 'GET',
+		path: '/me/activity',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		errors: []
 	}),
 	getTransaction: route<TransactionDetail>()({
 		method: 'GET',

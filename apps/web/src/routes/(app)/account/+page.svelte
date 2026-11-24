@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import DesignIcon from '#lib/components/app/design-icon.svelte';
 	import FormAlert from '#lib/components/app/form-alert.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
@@ -36,6 +37,7 @@
 				<dd class="text-sm text-muted-foreground">{session.user.email}</dd>
 			</dl>
 		</div>
+		<a href={resolve('/(app)/me/activity')} class="market-profile-link w-fit">My activity</a>
 		{#if failure}<FormAlert>{failure}</FormAlert>{/if}
 		<Button
 			onclick={() => void signOut()}

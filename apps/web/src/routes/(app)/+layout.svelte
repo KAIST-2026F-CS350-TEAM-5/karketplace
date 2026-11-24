@@ -23,6 +23,7 @@
 		page.route.id?.startsWith('/(app)/conversations') ||
 			page.route.id?.startsWith('/(app)/transactions')
 	);
+	const inActivity = $derived(page.route.id === '/(app)/me/activity');
 	const navigation = $derived<NavigationItem[]>([
 		{
 			label: 'Listings',
@@ -51,7 +52,7 @@
 			shortLabel: 'My',
 			designIcon: 'profile',
 			href: resolve('/(app)/account'),
-			current: page.route.id === '/(app)/account'
+			current: page.route.id === '/(app)/account' || inActivity
 		}
 	]);
 	const signIn = $derived(
@@ -65,12 +66,14 @@
 	});
 
 	$effect(() => {
-		if (!account || !inMessages) return;
+		if (!account || !(inMessages || inActivity)) return;
 		const conversations = [QUERY_ROOT, account, 'conversations'];
 		const transactions = [QUERY_ROOT, account, 'transactions'];
+		const activity = [QUERY_ROOT, account, 'activity'];
 		const refresh = () => {
 			void client.invalidateQueries({ queryKey: conversations });
 			void client.invalidateQueries({ queryKey: transactions });
+			void client.invalidateQueries({ queryKey: activity });
 		};
 		return subscribeConversationUpdates(
 			resolve('/').replace(/\/$/, '') + '/ws',
@@ -85,8 +88,10 @@
 					void client.invalidateQueries({
 						queryKey: [...conversations, 'thread', event.conversationId]
 					});
-				if (event.type === 'transaction.updated')
+				if (event.type === 'transaction.updated') {
 					void client.invalidateQueries({ queryKey: [...transactions, event.transactionId] });
+					void client.invalidateQueries({ queryKey: activity });
+				}
 			},
 			refresh
 		);

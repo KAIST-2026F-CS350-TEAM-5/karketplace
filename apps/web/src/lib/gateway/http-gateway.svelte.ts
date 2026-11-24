@@ -387,4 +387,17 @@ export class HttpGateway implements KarketplaceGateway {
 		const route = routes.getTransaction;
 		return this.request<RouteResult<typeof route>>({ path: buildPath(route, { id }), signal });
 	}
+
+	cancelTransaction(id: string) {
+		const route = routes.cancelTransaction;
+		return this.request<RouteResult<typeof route>>({
+			path: buildPath(route, { id }),
+			method: route.method
+		});
+	}
+
+	getMyActivity(signal: AbortSignal) {
+		const route = routes.getMyActivity;
+		return this.request<RouteResult<typeof route>>({ path: route.path, signal });
+	}
 }

@@ -4,8 +4,10 @@ import {
 	IMAGE_UPLOAD_PATH,
 	LISTINGS_PATH,
 	ROLES,
+	buildPath,
 	externalCompletionPath,
 	listingPath,
+	routes,
 	type ConversationDetail,
 	type ConversationSummary,
 	type CurrentUser,
@@ -16,9 +18,11 @@ import {
 	type LoginInput,
 	type Message,
 	type PageEnvelope,
+	type ProposalInput,
 	type RegisterInput,
 	type ResetPasswordInput,
 	type Result,
+	type RouteResult,
 	type UploadedImage,
 	type VerifyEmailInput
 } from '@karketplace/contracts';
@@ -32,10 +36,21 @@ import {
 	type RequestSearch
 } from '@karketplace/contracts';
 import { Transport, failure, type RequestOptions } from './transport';
-import type { GatewayRequest, KarketplaceGateway, SendMessageInput, SessionState } from './types';
+import type {
+	GatewayRequest,
+	KarketplaceGateway,
+	ProposalReply,
+	SendMessageInput,
+	SessionState
+} from './types';
 
 const CONVERSATIONS_PATH = '/conversations';
 const conversationPath = (id: string) => `${CONVERSATIONS_PATH}/${encodeURIComponent(id)}` as const;
+const proposalReplies = {
+	accept: routes.acceptProposal,
+	reject: routes.rejectProposal,
+	withdraw: routes.withdrawProposal
+} as const;
 
 export class HttpGateway implements KarketplaceGateway {
 	#session: SessionState = $state.raw({ status: 'checking' });
@@ -349,5 +364,27 @@ export class HttpGateway implements KarketplaceGateway {
 			method: 'POST',
 			body: input
 		});
+	}
+
+	proposeExchange(conversationId: string, input: ProposalInput) {
+		const route = routes.proposeExchange;
+		return this.request<RouteResult<typeof route>>({
+			path: buildPath(route, { id: conversationId }),
+			method: route.method,
+			body: input
+		});
+	}
+
+	replyToProposal(arrangementId: string, reply: ProposalReply) {
+		const route = proposalReplies[reply];
+		return this.request<RouteResult<typeof route>>({
+			path: buildPath(route, { id: arrangementId }),
+			method: route.method
+		});
+	}
+
+	getTransaction(id: string, signal: AbortSignal) {
+		const route = routes.getTransaction;
+		return this.request<RouteResult<typeof route>>({ path: buildPath(route, { id }), signal });
 	}
 }

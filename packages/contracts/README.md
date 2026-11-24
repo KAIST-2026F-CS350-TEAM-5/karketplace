@@ -22,8 +22,8 @@ roles and every business rule.
 
 A route entry names its method, path template, session requirement, success status, response
 kind, request schemas and the error codes it may raise. Path parameters, the request body, the
-query and the response data are typed from that entry. The table starts empty; each API feature
-adds its routes and schemas together with its module.
+query and the response data are typed from that entry. Meeting proposals and transaction detail
+use the shared entries in `routes.ts`, which follow the draft API contract.
 
 Consumers import from `@karketplace/contracts`. TypeScript reads the source types; runtime
 imports use `dist`, built before the web app by the workspace's dependency order. `pnpm dev`

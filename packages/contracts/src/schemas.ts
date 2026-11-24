@@ -11,7 +11,13 @@
  *   ownership) are not here; they are listed beside each route in `routes.ts`.
  */
 import * as v from 'valibot';
-import { CURSOR_MAX, PAGE_LIMIT_DEFAULT, PAGE_LIMIT_MAX } from './limits.ts';
+import {
+	CURSOR_MAX,
+	PAGE_LIMIT_DEFAULT,
+	PAGE_LIMIT_MAX,
+	PROPOSAL_LOCATION_MAX,
+	PROPOSAL_NOTE_MAX
+} from './limits.ts';
 
 /* ------------------------------------------------------------------ building blocks */
 
@@ -83,3 +89,29 @@ export function toFieldErrors(
 /* ------------------------------------------------------------------ inferred wire types */
 
 export type PageQuery = v.InferOutput<typeof PageQuerySchema>;
+
+/** A meeting proposal. The API checks the date against its own clock on submission. */
+export const ProposalSchema = v.object({
+	scheduledAt: v.pipe(
+		v.string('Choose a date and time.'),
+		v.trim(),
+		v.isoTimestamp('Choose a date and time.'),
+		v.check((value) => Date.parse(value) > Date.now(), 'Choose a time in the future.'),
+		v.transform((value) => new Date(value).toISOString())
+	),
+	location: v.pipe(
+		v.string('Add a meeting place.'),
+		v.trim(),
+		v.nonEmpty('Add a meeting place.'),
+		v.maxLength(PROPOSAL_LOCATION_MAX, 'The meeting place is too long.')
+	),
+	note: v.nullish(
+		v.pipe(
+			v.string(),
+			v.trim(),
+			v.maxLength(PROPOSAL_NOTE_MAX, 'The note is too long.'),
+			v.transform((value) => value || null)
+		),
+		null
+	)
+});

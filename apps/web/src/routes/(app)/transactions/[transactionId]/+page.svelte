@@ -1,0 +1,96 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { createQuery } from '#lib/client/query.svelte.ts';
+	import PageHeader from '#lib/components/app/page-header.svelte';
+	import StatePanel from '#lib/components/app/state-panel.svelte';
+	import ArrangementDetails from '#lib/components/conversations/arrangement-details.svelte';
+	import {
+		arrangementStatus,
+		transactionStatus
+	} from '#lib/components/conversations/exchange-display.ts';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import { useGateway } from '#lib/gateway/context.ts';
+	import { AlertIcon } from '#lib/icons.ts';
+
+	const gateway = useGateway();
+	const id = $derived(page.params.transactionId ?? '');
+	const inbox = resolve('/(app)/conversations');
+	const transaction = createQuery(
+		gateway,
+		() => ['transactions', id],
+		(signal) => gateway.getTransaction(id, signal)
+	);
+</script>
+
+<svelte:head><title>Transaction · Karketplace</title></svelte:head>
+
+<div class="mx-auto max-w-3xl">
+	{#if transaction.current.status === 'ready' && gateway.session.status === 'authenticated'}
+		{@const details = transaction.current.data}
+		{@const other =
+			gateway.session.user.id === details.provider.id ? details.receiver : details.provider}
+		<PageHeader
+			title={details.listing.title}
+			description={'Exchange with ' + other.displayName}
+			back={{
+				href: resolve('/(app)/conversations/[conversationId]', {
+					conversationId: details.conversationId
+				}),
+				label: 'Back to conversation'
+			}}
+		>
+			{#snippet meta()}
+				<Badge variant={details.status === 'AGREED' ? 'default' : 'outline'}>
+					{transactionStatus[details.status]}
+				</Badge>
+			{/snippet}
+		</PageHeader>
+
+		<div class="market-surface space-y-5 p-4 sm:p-6">
+			{#if details.agreed}
+				<section aria-labelledby="meetup-title" class="space-y-2 rounded-xl bg-secondary p-4">
+					<h2 id="meetup-title" class="text-sm font-semibold">Agreed time and place</h2>
+					<ArrangementDetails arrangement={details.agreed} />
+				</section>
+			{/if}
+
+			<section aria-labelledby="history-title" class="space-y-3">
+				<h2 id="history-title" class="text-base font-semibold">Arrangement history</h2>
+				{#if details.history.length}
+					<ol class="space-y-2">
+						{#each [...details.history].reverse() as arrangement (arrangement.id)}
+							<li class="flex flex-wrap items-start justify-between gap-3 rounded-xl border p-3">
+								<div class="min-w-0 space-y-2">
+									<ArrangementDetails {arrangement} />
+									<p class="text-xs text-muted-foreground">
+										Proposed by
+										{arrangement.proposedBy === gateway.session.user.id ? 'you' : other.displayName}
+									</p>
+								</div>
+								<Badge variant="secondary">{arrangementStatus[arrangement.status]}</Badge>
+							</li>
+						{/each}
+					</ol>
+				{:else}
+					<p class="text-sm text-muted-foreground">No arrangements yet.</p>
+				{/if}
+			</section>
+		</div>
+	{:else if transaction.current.status === 'error'}
+		<StatePanel
+			icon={AlertIcon}
+			title="Transaction unavailable"
+			description={transaction.current.error.message}
+			role="alert"
+		>
+			<Button href={inbox} variant="outline">Back to messages</Button>
+			{#if transaction.current.error.code === 'NETWORK'}
+				<Button onclick={() => void transaction.refetch()}>Try again</Button>
+			{/if}
+		</StatePanel>
+	{:else}
+		<p role="status" class="p-6 text-sm text-muted-foreground">Loading transaction…</p>
+	{/if}
+</div>

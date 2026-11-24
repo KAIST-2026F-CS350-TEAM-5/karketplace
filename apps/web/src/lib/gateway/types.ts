@@ -10,9 +10,11 @@ import type {
 	LoginInput,
 	Message,
 	PageEnvelope,
+	ProposalInput,
 	RegisterInput,
 	ResetPasswordInput,
 	Result,
+	TransactionDetail,
 	UploadedImage,
 	VerifyEmailInput
 } from '@karketplace/contracts';
@@ -33,6 +35,7 @@ export type SessionState =
 	| { status: 'authenticated'; user: CurrentUser };
 export type GatewayRequest = RequestOptions & { auth?: 'public' | 'user' };
 export type SendMessageInput = { body: string; clientMessageId: string };
+export type ProposalReply = 'accept' | 'reject' | 'withdraw';
 
 /** Client boundary. The API validates accounts and authorizes protected requests. */
 export interface KarketplaceGateway {
@@ -74,5 +77,8 @@ export interface KarketplaceGateway {
 	openListingConversation(listingId: string): Promise<Result<{ conversationId: string }>>;
 	markConversationRead(id: string, signal: AbortSignal): Promise<Result<null>>;
 	sendMessage(id: string, input: SendMessageInput): Promise<Result<Message>>;
+	proposeExchange(conversationId: string, input: ProposalInput): Promise<Result<TransactionDetail>>;
+	replyToProposal(arrangementId: string, reply: ProposalReply): Promise<Result<TransactionDetail>>;
+	getTransaction(id: string, signal: AbortSignal): Promise<Result<TransactionDetail>>;
 	dispose(): void;
 }

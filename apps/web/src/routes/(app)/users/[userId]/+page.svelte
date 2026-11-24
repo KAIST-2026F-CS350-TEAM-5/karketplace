@@ -6,6 +6,7 @@
 	import DesignIcon from '#lib/components/app/design-icon.svelte';
 	import PageHeader from '#lib/components/app/page-header.svelte';
 	import StatePanel from '#lib/components/app/state-panel.svelte';
+	import ReportDialog from '#lib/components/reports/report-dialog.svelte';
 	import ReviewList from '#lib/components/reviews/review-list.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
@@ -35,6 +36,15 @@
 		<PageHeader title={person.displayName}>
 			{#snippet meta()}
 				<DesignIcon name="avatar" />
+			{/snippet}
+			{#snippet actions()}
+				{#if gateway.session.status === 'authenticated' && gateway.session.user.id !== person.id}
+					{#key person.id}<ReportDialog
+							targetType="USER"
+							targetId={person.id}
+							targetLabel={person.displayName}
+						/>{/key}
+				{/if}
 			{/snippet}
 		</PageHeader>
 		<dl class="market-profile-links mb-6">

@@ -15,7 +15,11 @@ import type {
 	ProposalInput,
 	PublicProfile,
 	RegisterInput,
+	Report,
+	ReportInput,
+	ReportStatus,
 	ResetPasswordInput,
+	RestrictionInput,
 	Result,
 	Review,
 	ReviewInput,
@@ -103,5 +107,16 @@ export interface KarketplaceGateway {
 	markNotificationRead(id: string): Promise<Result<null>>;
 	markAllNotificationsRead(): Promise<Result<null>>;
 	getUnreadCounts(signal: AbortSignal): Promise<Result<UnreadCounts>>;
+	createReport(input: ReportInput): Promise<Result<{ id: string }>>;
+	listReports(
+		status: ReportStatus | undefined,
+		cursor: string | undefined,
+		signal: AbortSignal
+	): Promise<Result<PageEnvelope<Report>>>;
+	getReport(id: string, signal: AbortSignal): Promise<Result<Report>>;
+	moderateRemoveContent(id: string, note: string): Promise<Result<Report>>;
+	moderateRestrict(id: string, input: RestrictionInput): Promise<Result<Report>>;
+	moderateLiftRestriction(id: string, restrictionId: string, note: string): Promise<Result<Report>>;
+	resolveReport(id: string, note: string): Promise<Result<Report>>;
 	dispose(): void;
 }

@@ -1,4 +1,5 @@
 import type {
+	AppNotification,
 	ConversationDetail,
 	ConversationSummary,
 	CurrentUser,
@@ -19,6 +20,7 @@ import type {
 	Review,
 	ReviewInput,
 	TransactionDetail,
+	UnreadCounts,
 	UploadedImage,
 	VerifyEmailInput
 } from '@karketplace/contracts';
@@ -94,5 +96,12 @@ export interface KarketplaceGateway {
 		cursor: string | undefined,
 		signal: AbortSignal
 	): Promise<Result<PageEnvelope<Review>>>;
+	listNotifications(
+		cursor: string | undefined,
+		signal: AbortSignal
+	): Promise<Result<PageEnvelope<AppNotification>>>;
+	markNotificationRead(id: string): Promise<Result<null>>;
+	markAllNotificationsRead(): Promise<Result<null>>;
+	getUnreadCounts(signal: AbortSignal): Promise<Result<UnreadCounts>>;
 	dispose(): void;
 }

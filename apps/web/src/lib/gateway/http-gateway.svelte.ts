@@ -430,4 +430,24 @@ export class HttpGateway implements KarketplaceGateway {
 			signal
 		});
 	}
+
+	listNotifications(cursor: string | undefined, signal: AbortSignal) {
+		const route = routes.listNotifications;
+		return this.page<RouteData<typeof route>>({ path: route.path, query: { cursor }, signal });
+	}
+
+	markNotificationRead(id: string) {
+		const route = routes.markNotificationRead;
+		return this.empty({ path: buildPath(route, { id }), method: route.method });
+	}
+
+	markAllNotificationsRead() {
+		const route = routes.markAllNotificationsRead;
+		return this.empty({ path: route.path, method: route.method });
+	}
+
+	getUnreadCounts(signal: AbortSignal) {
+		const route = routes.getUnreadCounts;
+		return this.request<RouteResult<typeof route>>({ path: route.path, signal });
+	}
 }

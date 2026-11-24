@@ -50,11 +50,13 @@
 			return;
 		const controller = new AbortController();
 		const key = privateQueryKey(gateway, ['conversations', 'list']);
+		const unread = privateQueryKey(gateway, ['unread-counts']);
 		const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
 		void gateway.markConversationRead(thread.id, signal).then((result) => {
 			if (!result.ok || signal.aborted) return;
 			acknowledged = message.id;
 			void client.invalidateQueries({ queryKey: key });
+			void client.invalidateQueries({ queryKey: unread });
 		});
 		return () => controller.abort();
 	});

@@ -26,7 +26,14 @@
  * Each feature adds its entries to the table together with its API module.
  */
 import type * as v from 'valibot';
-import type { MyActivity, PublicProfile, Review, TransactionDetail } from './domain.ts';
+import type {
+	AppNotification,
+	MyActivity,
+	PublicProfile,
+	Review,
+	TransactionDetail,
+	UnreadCounts
+} from './domain.ts';
 import type { ServerErrorCode } from './errors.ts';
 import { API_PREFIX, type ErrorBody } from './http.ts';
 import {
@@ -249,6 +256,40 @@ export const routes = {
 		response: 'data',
 		etag: true,
 		errors: ['NOT_FOUND']
+	}),
+	listNotifications: route<AppNotification>()({
+		method: 'GET',
+		path: '/notifications',
+		auth: 'user',
+		status: 200,
+		response: 'page',
+		query: PageQuerySchema,
+		validation: { message: 'Check the list options.', fieldErrors: false },
+		errors: ['VALIDATION']
+	}),
+	markNotificationRead: route<null>()({
+		method: 'PUT',
+		path: '/notifications/:id/read',
+		auth: 'user',
+		status: 204,
+		response: 'none',
+		errors: ['NOT_FOUND']
+	}),
+	markAllNotificationsRead: route<null>()({
+		method: 'POST',
+		path: '/notifications/read-all',
+		auth: 'user',
+		status: 204,
+		response: 'none',
+		errors: []
+	}),
+	getUnreadCounts: route<UnreadCounts>()({
+		method: 'GET',
+		path: '/me/unread-counts',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		errors: []
 	})
 } as const;
 

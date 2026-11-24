@@ -26,10 +26,16 @@
  * Each feature adds its entries to the table together with its API module.
  */
 import type * as v from 'valibot';
-import type { MyActivity, TransactionDetail } from './domain.ts';
+import type { MyActivity, PublicProfile, Review, TransactionDetail } from './domain.ts';
 import type { ServerErrorCode } from './errors.ts';
 import { API_PREFIX, type ErrorBody } from './http.ts';
-import { ProposalSchema, toFieldErrors, type IssueLike } from './schemas.ts';
+import {
+	PageQuerySchema,
+	ProposalSchema,
+	ReviewSchema,
+	toFieldErrors,
+	type IssueLike
+} from './schemas.ts';
 
 /* ------------------------------------------------------------------ route model */
 
@@ -199,6 +205,42 @@ export const routes = {
 		response: 'data',
 		errors: []
 	}),
+	createReview: route<Review>()({
+		method: 'POST',
+		path: '/transactions/:id/reviews',
+		auth: 'user',
+		status: 201,
+		response: 'data',
+		body: ReviewSchema,
+		validation: { message: 'Check the review.', fieldErrors: true },
+		errors: ['VALIDATION', 'NOT_FOUND', 'FORBIDDEN', 'RESTRICTED', 'CONFLICT']
+	}),
+	deleteReview: route<null>()({
+		method: 'DELETE',
+		path: '/reviews/:id',
+		auth: 'user',
+		status: 204,
+		response: 'none',
+		errors: ['NOT_FOUND', 'FORBIDDEN']
+	}),
+	getProfile: route<PublicProfile>()({
+		method: 'GET',
+		path: '/users/:id',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		errors: ['NOT_FOUND']
+	}),
+	listUserReviews: route<Review>()({
+		method: 'GET',
+		path: '/users/:id/reviews',
+		auth: 'user',
+		status: 200,
+		response: 'page',
+		query: PageQuerySchema,
+		validation: { message: 'Check the list options.', fieldErrors: false },
+		errors: ['VALIDATION']
+	}),
 	getTransaction: route<TransactionDetail>()({
 		method: 'GET',
 		path: '/transactions/:id',
@@ -213,6 +255,7 @@ export const routes = {
 export type Routes = typeof routes;
 export type RouteName = keyof Routes;
 export type ProposalInput = RouteBodyInput<Routes['proposeExchange']>;
+export type ReviewInput = RouteBodyInput<Routes['createReview']>;
 
 /* ------------------------------------------------------------------ helpers */
 

@@ -22,6 +22,8 @@ import {
 	type RegisterInput,
 	type ResetPasswordInput,
 	type Result,
+	type ReviewInput,
+	type RouteData,
 	type RouteResult,
 	type UploadedImage,
 	type VerifyEmailInput
@@ -399,5 +401,33 @@ export class HttpGateway implements KarketplaceGateway {
 	getMyActivity(signal: AbortSignal) {
 		const route = routes.getMyActivity;
 		return this.request<RouteResult<typeof route>>({ path: route.path, signal });
+	}
+
+	createReview(id: string, input: ReviewInput) {
+		const route = routes.createReview;
+		return this.request<RouteResult<typeof route>>({
+			path: buildPath(route, { id }),
+			method: route.method,
+			body: input
+		});
+	}
+
+	deleteReview(id: string) {
+		const route = routes.deleteReview;
+		return this.empty({ path: buildPath(route, { id }), method: route.method });
+	}
+
+	getProfile(id: string, signal: AbortSignal) {
+		const route = routes.getProfile;
+		return this.request<RouteResult<typeof route>>({ path: buildPath(route, { id }), signal });
+	}
+
+	listUserReviews(id: string, cursor: string | undefined, signal: AbortSignal) {
+		const route = routes.listUserReviews;
+		return this.page<RouteData<typeof route>>({
+			path: buildPath(route, { id }),
+			query: { cursor },
+			signal
+		});
 	}
 }

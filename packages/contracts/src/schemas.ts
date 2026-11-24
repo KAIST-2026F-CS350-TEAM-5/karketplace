@@ -16,7 +16,10 @@ import {
 	PAGE_LIMIT_DEFAULT,
 	PAGE_LIMIT_MAX,
 	PROPOSAL_LOCATION_MAX,
-	PROPOSAL_NOTE_MAX
+	PROPOSAL_NOTE_MAX,
+	REVIEW_COMMENT_MAX,
+	REVIEW_RATING_MAX,
+	REVIEW_RATING_MIN
 } from './limits.ts';
 
 /* ------------------------------------------------------------------ building blocks */
@@ -90,6 +93,17 @@ export function toFieldErrors(
 
 export type PageQuery = v.InferOutput<typeof PageQuerySchema>;
 
+const optionalText = (max: number, message: string) =>
+	v.nullish(
+		v.pipe(
+			v.string(),
+			v.trim(),
+			v.maxLength(max, message),
+			v.transform((value) => value || null)
+		),
+		null
+	);
+
 /** A meeting proposal. The API checks the date against its own clock on submission. */
 export const ProposalSchema = v.object({
 	scheduledAt: v.pipe(
@@ -105,13 +119,17 @@ export const ProposalSchema = v.object({
 		v.nonEmpty('Add a meeting place.'),
 		v.maxLength(PROPOSAL_LOCATION_MAX, 'The meeting place is too long.')
 	),
-	note: v.nullish(
-		v.pipe(
-			v.string(),
-			v.trim(),
-			v.maxLength(PROPOSAL_NOTE_MAX, 'The note is too long.'),
-			v.transform((value) => value || null)
-		),
-		null
-	)
+	note: optionalText(PROPOSAL_NOTE_MAX, 'The note is too long.')
+});
+
+const CHOOSE_RATING = 'Choose a rating from 1 to 5 stars.';
+
+export const ReviewSchema = v.object({
+	rating: v.pipe(
+		v.number(CHOOSE_RATING),
+		v.integer(CHOOSE_RATING),
+		v.minValue(REVIEW_RATING_MIN, CHOOSE_RATING),
+		v.maxValue(REVIEW_RATING_MAX, CHOOSE_RATING)
+	),
+	comment: optionalText(REVIEW_COMMENT_MAX, 'The comment is too long.')
 });

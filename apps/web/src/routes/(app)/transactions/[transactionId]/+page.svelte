@@ -7,6 +7,7 @@
 	import ConfirmAction from '#lib/components/app/confirm-action.svelte';
 	import PageHeader from '#lib/components/app/page-header.svelte';
 	import StatePanel from '#lib/components/app/state-panel.svelte';
+	import TransactionReviews from '#lib/components/reviews/transaction-reviews.svelte';
 	import ArrangementDetails from '#lib/components/conversations/arrangement-details.svelte';
 	import {
 		arrangementStatus,
@@ -51,6 +52,13 @@
 				</Badge>
 			{/snippet}
 			{#snippet actions()}
+				<Button
+					href={resolve('/(app)/users/[userId]', { userId: other.id })}
+					variant="outline"
+					size="sm"
+				>
+					View profile
+				</Button>
 				<Button
 					href={withSearchParams(resolve('/(app)/me/activity'), { tab: 'transactions' })}
 					variant="outline"
@@ -106,6 +114,9 @@
 					<p class="text-sm text-muted-foreground">No arrangements yet.</p>
 				{/if}
 			</section>
+			{#if details.status === 'COMPLETED'}
+				<TransactionReviews transaction={details} />
+			{/if}
 		</div>
 	{:else if transaction.current.status === 'error'}
 		<StatePanel

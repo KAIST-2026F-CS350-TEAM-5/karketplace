@@ -12,9 +12,12 @@ import type {
 	MyActivity,
 	PageEnvelope,
 	ProposalInput,
+	PublicProfile,
 	RegisterInput,
 	ResetPasswordInput,
 	Result,
+	Review,
+	ReviewInput,
 	TransactionDetail,
 	UploadedImage,
 	VerifyEmailInput
@@ -83,5 +86,13 @@ export interface KarketplaceGateway {
 	getTransaction(id: string, signal: AbortSignal): Promise<Result<TransactionDetail>>;
 	cancelTransaction(id: string): Promise<Result<TransactionDetail>>;
 	getMyActivity(signal: AbortSignal): Promise<Result<MyActivity>>;
+	createReview(transactionId: string, input: ReviewInput): Promise<Result<Review>>;
+	deleteReview(id: string): Promise<Result<null>>;
+	getProfile(id: string, signal: AbortSignal): Promise<Result<PublicProfile>>;
+	listUserReviews(
+		id: string,
+		cursor: string | undefined,
+		signal: AbortSignal
+	): Promise<Result<PageEnvelope<Review>>>;
 	dispose(): void;
 }

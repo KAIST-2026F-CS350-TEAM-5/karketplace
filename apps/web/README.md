@@ -34,12 +34,11 @@ when a deployment needs them. For a local Vite preview instead, run `pnpm previe
 
 ## Local authentication
 
-Run the NestJS API from `karketplace_draft` (`impl/backend`) with its local database and services.
-Set the backend's `APP_ORIGIN` to the origin you open in your browser, for example
-`http://localhost:5173`. Then set `KARKETPLACE_API_PROXY_TARGET=http://localhost:3001` in
-`apps/web/.env` (use your API's local port) and run `pnpm dev` from the workspace root. Vite forwards
-`/api/v1` to the API and preserves the browser origin. The draft's local email adapter prints
-the test verification and reset codes to the API log.
+With a local NestJS API and its supporting services running, set the API's `APP_ORIGIN` to the
+origin you open in your browser, for example `http://localhost:5173`. In `apps/web/.env`, set
+`KARKETPLACE_API_PROXY_TARGET=http://localhost:3001` using your API's local port. Run `pnpm dev`
+from the workspace root. Vite forwards `/api/v1` to the API and preserves the browser origin.
+When the API uses the local logging email adapter, test verification and reset codes appear in the API log.
 
 The public home links to `/signup` and `/login`. Successful sign-in opens `/account`, where the
 student can confirm their session and sign out. Production serves `/api/v1` through its same-origin
@@ -65,9 +64,8 @@ After signing in, open **Listings** from the shared navigation. The browse and d
 in the URL. The detail page's back link restores that URL. Search submits the chosen filters
 together and starts at the first page. Use **Next page** when the API returns another cursor.
 
-The draft API's demo seed can provide items and photos for a local review. See its README for
-the seed command and demo accounts. `tests/listings.spec.ts` exercises discovery with a browser
-API fixture and can be run without a seeded database.
+To review discovery against a running API, use an environment seeded with test listings and photos.
+`tests/listings.spec.ts` exercises discovery with a browser API fixture and runs without a seeded database.
 
 ## Publishing and managing listings
 

@@ -7,7 +7,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 test('read URLs encode filters and use same-origin cookies with no cache', async () => {
 	const calls: { url: string; init?: RequestInit }[] = [];
 	const transport = new Transport({
-		prefix: '/draft/api/v1',
+		prefix: '/preview/api/v1',
 		fetch: async (input, init) => {
 			calls.push({ url: String(input), init });
 			return json({ data: { id: 'one' } });
@@ -21,7 +21,7 @@ test('read URLs encode filters and use same-origin cookies with no cache', async
 		{ ok: true, data: { id: 'one' } }
 	);
 	assert.equal(calls.length, 1);
-	assert.equal(calls[0].url, '/draft/api/v1/listings?q=a%26b&price=0&free=false');
+	assert.equal(calls[0].url, '/preview/api/v1/listings?q=a%26b&price=0&free=false');
 	assert.equal(calls[0].init?.credentials, 'same-origin');
 	assert.equal(calls[0].init?.cache, 'no-store');
 });

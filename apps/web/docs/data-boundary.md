@@ -8,7 +8,7 @@ Each application root owns one `HttpGateway` and one TanStack Query client, inst
 
 | Location                              | Responsibility                                                               |
 | ------------------------------------- | ---------------------------------------------------------------------------- |
-| `packages/contracts`                  | Draft response models, result/error types and HTTP envelopes                 |
+| `packages/contracts`                  | API response models, result/error types and HTTP envelopes                   |
 | `lib/gateway/transport.ts`            | Same-origin JSON and multipart requests, envelopes and safe transport errors |
 | `lib/gateway/http-gateway.svelte.ts`  | Session generation, stale-result rejection and mutation revision             |
 | `lib/gateway/context.ts`              | Per-component-tree gateway access; no global instance                        |

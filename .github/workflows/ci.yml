@@ -28,10 +28,11 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Lint and check formatting
         run: pnpm lint
+      # The API has its own job below.
       - name: Check types and Svelte components
-        run: pnpm check
+        run: pnpm --filter '!@karketplace/api' check
       - name: Build the Node server
-        run: pnpm build
+        run: pnpm --filter '!@karketplace/api' build
       - name: Check HTTP contracts and transport
         run: pnpm test:unit
       - name: Install Chromium
@@ -47,3 +48,47 @@ jobs:
             apps/web/playwright-report
             apps/web/test-results
           retention-days: 7
+
+  api:
+    name: API checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: karketplace
+          POSTGRES_PASSWORD: karketplace
+          POSTGRES_DB: karketplace
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U karketplace -d karketplace"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check types
+        run: pnpm --filter @karketplace/api check
+      - name: Build the API
+        run: pnpm --filter @karketplace/api build
+      - name: Run the API unit tests
+        run: pnpm test:api
+      - name: Apply the migrations to an empty database
+        run: pnpm --filter @karketplace/api db:deploy
+        env:
+          DATABASE_URL: postgresql://karketplace:karketplace@localhost:5432/karketplace
+      - name: Check the migrated database matches the schema
+        run: >-
+          pnpm --filter @karketplace/api exec
+          prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+        env:
+          DATABASE_URL: postgresql://karketplace:karketplace@localhost:5432/karketplace

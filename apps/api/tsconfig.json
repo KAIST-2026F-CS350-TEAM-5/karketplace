@@ -1,0 +1,20 @@
+{
+	"compilerOptions": {
+		"target": "ES2024",
+		"module": "nodenext",
+		"moduleResolution": "nodenext",
+		"resolvePackageJsonExports": true,
+		"rewriteRelativeImportExtensions": true,
+		"experimentalDecorators": true,
+		"emitDecoratorMetadata": true,
+		"strict": true,
+		"strictPropertyInitialization": false,
+		"noImplicitOverride": true,
+		"skipLibCheck": true,
+		"sourceMap": true,
+		"rootDir": ".",
+		"noEmit": true,
+		"types": ["node"]
+	},
+	"include": ["src", "test", "*.config.ts"]
+}

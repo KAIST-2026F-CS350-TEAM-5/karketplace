@@ -3,6 +3,15 @@
 	"private": true,
 	"version": "0.0.0",
 	"type": "module",
+	"scripts": {
+		"build": "prisma generate && nest build",
+		"check": "prisma generate && tsc -p tsconfig.json --noEmit",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"db:generate": "prisma generate",
+		"db:migrate": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate dev",
+		"db:deploy": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy"
+	},
 	"dependencies": {
 		"@aws-sdk/client-s3": "3.1168.0",
 		"@karketplace/contracts": "workspace:*",

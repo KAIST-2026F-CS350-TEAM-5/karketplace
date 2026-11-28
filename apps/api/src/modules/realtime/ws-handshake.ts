@@ -1,0 +1,20 @@
+/**
+ * Who opened a socket. A gateway reads `req.principal` in `handleConnection(client, req)`. The
+ * `WsHandshakeAuthenticator` (cookie → JWE → blacklist) comes with accounts and sessions; while
+ * none is bound, `RealtimeWsAdapter` refuses every handshake.
+ */
+import type { IncomingMessage } from 'node:http';
+
+export interface WsPrincipal {
+	userId: string;
+	jti: string;
+	/** Token expiry, seconds since the epoch: the gateway closes the socket then. */
+	exp: number;
+}
+
+export type WsRequest = IncomingMessage & { principal?: WsPrincipal };
+
+export abstract class WsHandshakeAuthenticator {
+	/** `null` rejects the handshake with 401. */
+	abstract authenticate(req: IncomingMessage): Promise<WsPrincipal | null>;
+}

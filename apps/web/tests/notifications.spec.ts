@@ -88,9 +88,16 @@ test('FR-MSG-04 and FR-EX-04: browse the inbox, open an alert and refresh unread
 	await page.goto('/notifications');
 	await expect(page.getByText('Could not load the inbox.')).toBeVisible();
 	await page.getByRole('button', { name: 'Try again' }).click();
+	await page.mouse.move(0, 0);
+	const markAll = page.getByRole('button', { name: 'Mark all as read' });
+	const nextPage = page.getByRole('link', { name: 'Next page' });
+	await expect(page.getByText(arrangement.title)).toHaveCSS('font-size', '16px');
+	await expect(page.getByText(arrangement.body, { exact: true })).toHaveCSS('font-size', '16px');
+	await expect(markAll).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+	await expect(nextPage).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 	await expect(page.getByRole('link', { name: 'Notifications, 1 unread' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Messages, 2 unread' })).toBeVisible();
-	await page.getByRole('link', { name: 'Next page' }).click();
+	await nextPage.click();
 	await expect(page.getByRole('button', { name: /Earlier alert/ })).toBeVisible();
 	await page.getByRole('link', { name: 'First page' }).click();
 	await page.getByRole('button', { name: /Meetup confirmed.*unread/ }).click();
@@ -111,7 +118,7 @@ test('FR-MSG-04 and FR-EX-04: browse the inbox, open an alert and refresh unread
 	socket!.send(JSON.stringify({ type: 'notification.created', notificationId: 'new-message' }));
 	await expect(page.getByRole('button', { name: /New message.*unread/ })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Notifications, 1 unread' })).toBeVisible();
-	await page.getByRole('button', { name: 'Mark all as read' }).click();
+	await markAll.click();
 	await expect(page.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
 	await expect(page.getByRole('button', { name: /New message.*unread/ })).toHaveCount(0);
 	expect(bulkReads).toBe(1);

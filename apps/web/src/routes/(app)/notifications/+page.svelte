@@ -57,8 +57,12 @@
 	<PageHeader title="Notifications">
 		{#snippet actions()}
 			{#if inbox.current.data?.data.length}
-				<Button variant="outline" size="sm" disabled={markRead.pending} onclick={readAll}
-					>Mark all as read</Button
+				<Button
+					variant="outline"
+					size="sm"
+					class="bg-background"
+					disabled={markRead.pending}
+					onclick={readAll}>Mark all as read</Button
 				>
 			{/if}
 		{/snippet}
@@ -79,19 +83,19 @@
 							onclick={() => open(item)}
 						>
 							<span
-								class={['mt-1.5 size-2 shrink-0 rounded-full', !item.readAt && 'bg-primary']}
+								class={['mt-2 size-2 shrink-0 rounded-full', !item.readAt && 'bg-primary']}
 								aria-hidden="true"
 							></span>
 							<span class="min-w-0 flex-1 space-y-1">
 								<span class="flex flex-wrap items-baseline justify-between gap-x-3">
-									<span class={['text-sm wrap-anywhere', !item.readAt && 'font-semibold']}>
+									<span class={['text-base wrap-anywhere', !item.readAt && 'font-semibold']}>
 										{item.title}{#if !item.readAt}<span class="sr-only"> (unread)</span>{/if}
 									</span>
 									<time class="text-xs text-muted-foreground" datetime={item.createdAt}
 										>{marketAge(item.createdAt)}</time
 									>
 								</span>
-								<span class="block text-sm wrap-anywhere text-muted-foreground">{item.body}</span>
+								<span class="block text-base wrap-anywhere text-muted-foreground">{item.body}</span>
 							</span>
 						</button>
 					</li>
@@ -101,11 +105,14 @@
 			<StatePanel icon={BellIcon} title="No notifications" />
 		{/if}
 		<nav class="mt-4 flex flex-wrap gap-2" aria-label="Notification pages">
-			{#if cursor}<Button size="sm" variant="outline" href={path}>First page</Button>{/if}
+			{#if cursor}
+				<Button size="sm" variant="outline" class="bg-background" href={path}>First page</Button>
+			{/if}
 			{#if inbox.current.data.page.nextCursor}
 				<Button
 					size="sm"
 					variant="outline"
+					class="bg-background"
 					href={withSearchParams(path, { cursor: inbox.current.data.page.nextCursor })}
 					>Next page</Button
 				>
@@ -118,7 +125,9 @@
 			description={inbox.current.error.message}
 			role="alert"
 		>
-			<Button variant="outline" onclick={() => void inbox.refetch()}>Try again</Button>
+			<Button variant="outline" class="bg-background" onclick={() => void inbox.refetch()}
+				>Try again</Button
+			>
 		</StatePanel>
 	{:else}
 		<p role="status" class="text-sm text-muted-foreground">Loading notifications…</p>

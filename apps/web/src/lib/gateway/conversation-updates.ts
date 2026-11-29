@@ -1,26 +1,32 @@
-type ConversationUpdate =
-	| { type: 'message.created' | 'conversation.updated'; conversationId: string }
-	| { type: 'unread.changed' | 'account.updated' | 'session.revoked' };
+import { parseServerEvent, type ServerEvent } from '@karketplace/contracts';
+
+type ConversationUpdate = Extract<
+	ServerEvent,
+	{
+		type:
+			| 'message.created'
+			| 'conversation.updated'
+			| 'transaction.updated'
+			| 'unread.changed'
+			| 'account.updated'
+			| 'session.revoked';
+	}
+>;
 
 function readUpdate(frame: unknown): ConversationUpdate | null {
 	if (typeof frame !== 'string') return null;
-	try {
-		const event: unknown = JSON.parse(frame);
-		if (!event || typeof event !== 'object' || !('type' in event)) return null;
-		const { type } = event;
-		if (type === 'unread.changed' || type === 'account.updated' || type === 'session.revoked')
-			return { type };
-		if (
-			(type === 'message.created' || type === 'conversation.updated') &&
-			'conversationId' in event &&
-			typeof event.conversationId === 'string' &&
-			event.conversationId
-		)
-			return { type, conversationId: event.conversationId };
-	} catch {
-		// The socket carries refetch hints. A malformed frame has no effect.
+	const event = parseServerEvent(frame);
+	switch (event?.type) {
+		case 'message.created':
+		case 'conversation.updated':
+		case 'transaction.updated':
+		case 'unread.changed':
+		case 'account.updated':
+		case 'session.revoked':
+			return event;
+		default:
+			return null;
 	}
-	return null;
 }
 
 export function subscribeConversationUpdates(

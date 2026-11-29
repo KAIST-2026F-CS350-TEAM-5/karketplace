@@ -26,9 +26,10 @@
  * Each feature adds its entries to the table together with its API module.
  */
 import type * as v from 'valibot';
+import type { TransactionDetail } from './domain.ts';
 import type { ServerErrorCode } from './errors.ts';
 import { API_PREFIX, type ErrorBody } from './http.ts';
-import { toFieldErrors, type IssueLike } from './schemas.ts';
+import { ProposalSchema, toFieldErrors, type IssueLike } from './schemas.ts';
 
 /* ------------------------------------------------------------------ route model */
 
@@ -68,7 +69,7 @@ export interface RouteValidation {
 export interface RouteSpec {
 	readonly method: HttpMethod;
 	/** Nest-style template relative to `API_PREFIX`, e.g. `/listings/:id`. */
-	readonly path: string;
+	readonly path: `/${string}`;
 	readonly auth: RouteAuth;
 	/** Success status. */
 	readonly status: 200 | 201 | 204;
@@ -142,21 +143,74 @@ export type RouteQueryOutput<R extends RouteSpec> = R['query'] extends AnySchema
 
 const CHECK_FIELDS = 'Check the highlighted fields.';
 
-export const routes = {} as const;
+export const routes = {
+	proposeExchange: route<TransactionDetail>()({
+		method: 'POST',
+		path: '/conversations/:id/proposals',
+		auth: 'user',
+		status: 201,
+		response: 'data',
+		etag: true,
+		body: ProposalSchema,
+		validation: { message: 'Check the proposal details.', fieldErrors: true },
+		errors: ['VALIDATION', 'NOT_FOUND', 'RESTRICTED', 'CONFLICT']
+	}),
+	acceptProposal: route<TransactionDetail>()({
+		method: 'POST',
+		path: '/arrangements/:id/accept',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		etag: true,
+		errors: ['NOT_FOUND', 'FORBIDDEN', 'RESTRICTED', 'CONFLICT']
+	}),
+	rejectProposal: route<TransactionDetail>()({
+		method: 'POST',
+		path: '/arrangements/:id/reject',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		etag: true,
+		errors: ['NOT_FOUND', 'FORBIDDEN', 'CONFLICT']
+	}),
+	withdrawProposal: route<TransactionDetail>()({
+		method: 'POST',
+		path: '/arrangements/:id/withdraw',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		etag: true,
+		errors: ['NOT_FOUND', 'FORBIDDEN', 'CONFLICT']
+	}),
+	getTransaction: route<TransactionDetail>()({
+		method: 'GET',
+		path: '/transactions/:id',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		etag: true,
+		errors: ['NOT_FOUND']
+	})
+} as const;
 
 export type Routes = typeof routes;
 export type RouteName = keyof Routes;
+export type ProposalInput = RouteBodyInput<Routes['proposeExchange']>;
 
 /* ------------------------------------------------------------------ helpers */
 
 /** Fill a path template: `buildPath(routes.getListing, { id: 'x' })` → `/listings/x`. */
-export function buildPath<R extends RouteSpec>(route: R, params: PathParams<R['path']>): string {
+export function buildPath<R extends RouteSpec>(
+	route: R,
+	params: PathParams<R['path']>
+): `/${string}` {
 	const values = params as Record<string, string>;
-	return route.path.replace(/:([A-Za-z0-9_]+)/g, (_, name: string) => {
+	const rest = route.path.slice(1).replace(/:([A-Za-z0-9_]+)/g, (_, name: string) => {
 		const value = values[name];
 		if (value === undefined || value === '') throw new Error(`Missing path parameter "${name}"`);
 		return encodeURIComponent(value);
 	});
+	return `/${rest}`;
 }
 
 /** Serialize a query object; `undefined`, `null` and `''` are left out. */

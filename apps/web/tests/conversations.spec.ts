@@ -1,12 +1,16 @@
-import { expect, test, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 import {
 	API_PREFIX,
 	AUTH_PATHS,
 	SESSION_COOKIE,
+	type ArrangementStatus,
 	type ConversationDetail,
 	type ConversationSummary,
 	type CurrentUser,
-	type Message
+	type ExchangeArrangement,
+	type Message,
+	type ProposalInput,
+	type TransactionDetail
 } from '@karketplace/contracts';
 
 const createdAt = '2026-11-21T00:00:00Z';
@@ -151,4 +155,225 @@ test('FR-MSG-01–06: read, retry, live delivery, reconnect and thread closure',
 	await page.getByRole('link', { name: 'Back to messages' }).click();
 	await expect(conversation).toContainText('Read only');
 	await expect(conversation).not.toContainText('unread');
+});
+
+type ExchangeFixture = {
+	thread: ConversationDetail;
+	proposals: ProposalInput[];
+	replyPaths: string[];
+	socket?: WebSocketRoute;
+};
+
+function proposedTransaction(
+	input: ProposalInput,
+	proposedBy: string,
+	previous: TransactionDetail | null = null
+): TransactionDetail {
+	if (initialThread.subject.kind !== 'LISTING') throw new Error('Expected a listing fixture');
+	const arrangement: ExchangeArrangement = {
+		id: 'meetup-' + ((previous?.history.length ?? 0) + 1),
+		transactionId: 'lamp-exchange',
+		proposedBy,
+		scheduledAt: input.scheduledAt,
+		location: input.location,
+		note: input.note ?? null,
+		status: 'PROPOSED',
+		createdAt,
+		decidedAt: null
+	};
+	return {
+		id: arrangement.transactionId,
+		conversationId: id,
+		listing: initialThread.subject.listing,
+		provider: owner,
+		receiver: buyer,
+		status: previous?.agreed ? 'AGREED' : 'PROPOSED',
+		agreed: previous?.agreed ?? null,
+		pending: arrangement,
+		history: [...(previous?.history ?? []), arrangement],
+		providerConfirmedAt: null,
+		receiverConfirmedAt: null,
+		completedAt: null,
+		canceledAt: null,
+		canceledBy: null,
+		createdAt,
+		version: (previous?.version ?? 0) + 1,
+		reviews: []
+	};
+}
+
+function finishProposal(tx: TransactionDetail, status: ArrangementStatus): TransactionDetail {
+	if (!tx.pending) throw new Error('Expected a pending proposal');
+	const arrangement: ExchangeArrangement = { ...tx.pending, status, decidedAt: createdAt };
+	const agreed = status === 'ACCEPTED' ? arrangement : tx.agreed;
+	return {
+		...tx,
+		status: agreed ? 'AGREED' : 'CANCELED',
+		listing: { ...tx.listing, status: agreed ? 'RESERVED' : 'AVAILABLE' },
+		agreed,
+		pending: null,
+		history: tx.history.map((item) => (item.id === arrangement.id ? arrangement : item)),
+		version: tx.version + 1
+	};
+}
+
+async function mockExchange(
+	page: Page,
+	baseURL: string | undefined,
+	transaction: TransactionDetail | null = null
+): Promise<ExchangeFixture> {
+	const state: ExchangeFixture = {
+		thread: { ...initialThread, transaction },
+		proposals: [],
+		replyPaths: []
+	};
+	await page
+		.context()
+		.addCookies([
+			{ name: SESSION_COOKIE, value: 'exchange-fixture', url: baseURL, httpOnly: true }
+		]);
+	await page.routeWebSocket('**/ws', (socket) => {
+		state.socket = socket;
+	});
+	await page.route('**/api/v1/**', (route) => {
+		const request = route.request();
+		const pathname = new URL(request.url()).pathname.slice(API_PREFIX.length);
+		const tx = state.thread.transaction;
+		if (pathname === AUTH_PATHS.getMe) return route.fulfill({ json: { data: student } });
+		if (pathname === path) return route.fulfill({ json: { data: state.thread } });
+		if (pathname === '/conversations')
+			return route.fulfill({ json: { data: [], page: { nextCursor: null } } });
+		if (pathname === path + '/read') return route.fulfill({ status: 204 });
+		if (pathname === path + '/proposals' && request.method() === 'POST') {
+			const input = request.postDataJSON() as ProposalInput;
+			state.proposals.push(input);
+			if (input.location === 'Closed lobby')
+				return route.fulfill({
+					status: 400,
+					json: {
+						error: {
+							code: 'VALIDATION',
+							message: 'Check the proposal details.',
+							fieldErrors: { location: 'Choose another meeting place.' }
+						}
+					}
+				});
+			state.thread.transaction = proposedTransaction(input, student.id, tx);
+			return route.fulfill({ status: 201, json: { data: state.thread.transaction } });
+		}
+		if (tx && pathname === '/transactions/' + tx.id) return route.fulfill({ json: { data: tx } });
+		if (tx?.pending && request.method() === 'POST') {
+			const pendingPath = '/arrangements/' + tx.pending.id;
+			const outcome = {
+				[pendingPath + '/accept']: 'ACCEPTED',
+				[pendingPath + '/reject']: 'REJECTED',
+				[pendingPath + '/withdraw']: 'CANCELED'
+			} as const;
+			const decision = outcome[pathname];
+			if (decision) {
+				state.replyPaths.push(pathname);
+				state.thread.transaction = finishProposal(tx, decision);
+				return route.fulfill({ json: { data: state.thread.transaction } });
+			}
+		}
+		return route.fulfill({
+			status: 404,
+			json: { error: { code: 'NOT_FOUND', message: 'This exchange is unavailable.' } }
+		});
+	});
+	return state;
+}
+
+const future = () => {
+	const instant = new Date(Date.now() + 48 * 60 * 60 * 1000);
+	instant.setUTCSeconds(0, 0);
+	return {
+		utc: instant.toISOString(),
+		koreanLocal: new Date(instant.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 16)
+	};
+};
+
+test('FR-EX-01: propose in Korea time and keep the input after a validation error', async ({
+	page,
+	baseURL
+}) => {
+	const fixture = await mockExchange(page, baseURL);
+	await page.setViewportSize({ width: 402, height: 844 });
+	await page.goto(path);
+	await page.getByRole('button', { name: 'Propose a meetup' }).click();
+	const dialog = page.getByRole('dialog');
+	const time = dialog.getByLabel('Date and time (KST)');
+	const place = dialog.getByLabel('Meeting place');
+	const send = dialog.getByRole('button', { name: 'Send proposal' });
+	await send.click();
+	await expect(dialog.getByText('Choose a date and time.')).toBeVisible();
+	await expect(time).toBeFocused();
+	expect(fixture.proposals).toHaveLength(0);
+
+	const date = future();
+	await time.fill(date.koreanLocal);
+	await place.fill('Closed lobby');
+	await send.click();
+	await expect(dialog.getByText('Choose another meeting place.')).toBeVisible();
+	await expect(place).toBeFocused();
+	await expect(time).toHaveValue(date.koreanLocal);
+	await expect(place).toHaveValue('Closed lobby');
+
+	await place.fill('  Library entrance  ');
+	await send.click();
+	await expect(dialog).toHaveCount(0);
+	expect(fixture.proposals.at(-1)).toEqual({
+		scheduledAt: date.utc,
+		location: 'Library entrance',
+		note: null
+	});
+	const exchange = page.getByRole('region', { name: 'Exchange', exact: true });
+	await expect(exchange.getByText('Your proposal · waiting for reply')).toBeVisible();
+	await expect(exchange.getByRole('button', { name: 'Accept', exact: true })).toHaveCount(0);
+	await exchange.getByRole('button', { name: 'Withdraw proposal' }).click();
+	await expect(exchange.getByText('Canceled', { exact: true })).toBeVisible();
+	expect(fixture.replyPaths[0]).toMatch(/\/withdraw$/);
+});
+
+test('FR-EX-02/03: accept, suggest a change and refresh transaction history', async ({
+	page,
+	baseURL
+}) => {
+	const date = future();
+	const pending = proposedTransaction({ scheduledAt: date.utc, location: 'N1 lobby' }, buyer.id);
+	const fixture = await mockExchange(page, baseURL, pending);
+	await page.goto(path);
+	const exchange = page.getByRole('region', { name: 'Exchange', exact: true });
+	await exchange.getByRole('button', { name: 'Accept', exact: true }).click();
+	await expect(exchange.getByText('Meetup confirmed', { exact: true })).toBeVisible();
+	expect(fixture.replyPaths[0]).toMatch(/\/accept$/);
+	await exchange.getByRole('button', { name: 'Suggest another time or place' }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByLabel('Date and time (KST)')).toHaveValue(date.koreanLocal);
+	await expect(dialog.getByLabel('Meeting place')).toHaveValue('N1 lobby');
+	await dialog.getByLabel('Meeting place').fill('Student Center lobby');
+	await dialog.getByRole('button', { name: 'Send proposal' }).click();
+	await expect(dialog).toHaveCount(0);
+	await exchange.getByRole('link', { name: 'View transaction details' }).click();
+	const history = page.getByRole('region', { name: 'Arrangement history' });
+	await expect(history.getByText('Pending')).toBeVisible();
+	await expect(history.getByText('Student Center lobby')).toBeVisible();
+	await expect(history.getByText('Accepted')).toBeVisible();
+	await expect.poll(() => !!fixture.socket).toBe(true);
+
+	const change = fixture.thread.transaction;
+	if (!change) throw new Error('Expected the submitted change');
+	fixture.thread.transaction = finishProposal(change, 'REJECTED');
+	fixture.socket?.send(
+		JSON.stringify({ type: 'transaction.updated', transactionId: change.id, conversationId: id })
+	);
+	await expect(history.getByText('Declined')).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Agreed time and place' })).toContainText(
+		'N1 lobby'
+	);
+
+	await page.goto('/transactions/unavailable');
+	await expect(page.getByRole('heading', { name: 'Transaction unavailable' })).toBeVisible();
+	await expect(page.getByText('N1 lobby')).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Back to messages' })).toBeVisible();
 });

@@ -7,6 +7,7 @@
 	import StatePanel from '#lib/components/app/state-panel.svelte';
 	import { conversationSubject } from '#lib/components/conversations/conversation-display.ts';
 	import ConversationThread from '#lib/components/conversations/conversation-thread.svelte';
+	import ExchangePanel from '#lib/components/conversations/exchange-panel.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
 	import { AlertIcon } from '#lib/icons.ts';
@@ -46,6 +47,11 @@
 			</PageHeader>
 		</div>
 		{#key viewerId + ':' + thread.id}
+			{#if thread.subject.kind === 'LISTING' && (thread.canStartExchange || thread.transaction)}
+				<div class="border-b p-3 sm:px-4">
+					<ExchangePanel {thread} {viewerId} refresh={conversation.refetch} />
+				</div>
+			{/if}
 			<ConversationThread {thread} {viewerId} counterpartName={counterpart.displayName} />
 		{/key}
 	{:else if conversation.current.status === 'error'}

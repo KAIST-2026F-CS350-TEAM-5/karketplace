@@ -8,9 +8,10 @@ export default defineConfig(({ mode }) => {
 	return {
 		// The browser sends same-origin requests and the proxy preserves their Origin header.
 		server: target ? { proxy: { '/api/v1': { target }, '/ws': { target, ws: true } } } : undefined,
-		// Discover offline icon entry points together, before concurrent first-page requests.
+		// Prebundle route-specific controls and offline icons before the first navigation.
 		optimizeDeps: {
 			include: [
+				'@internationalized/date',
 				'@iconify/svelte/dist/OfflineIcon.svelte',
 				'@iconify-icons/heroicons/exclamation-triangle-solid',
 				'@iconify-icons/heroicons/check-circle-solid',

@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { createAction } from '#lib/client/action.svelte.ts';
 	import { createQuery } from '#lib/client/query.svelte.ts';
+	import { withSearchParams } from '#lib/client/search-params.ts';
+	import ConfirmAction from '#lib/components/app/confirm-action.svelte';
 	import PageHeader from '#lib/components/app/page-header.svelte';
 	import StatePanel from '#lib/components/app/state-panel.svelte';
 	import ArrangementDetails from '#lib/components/conversations/arrangement-details.svelte';
@@ -15,6 +18,7 @@
 	import { AlertIcon } from '#lib/icons.ts';
 
 	const gateway = useGateway();
+	const cancel = createAction(gateway, (id: string) => gateway.cancelTransaction(id));
 	const id = $derived(page.params.transactionId ?? '');
 	const inbox = resolve('/(app)/conversations');
 	const transaction = createQuery(
@@ -45,6 +49,31 @@
 				<Badge variant={details.status === 'AGREED' ? 'default' : 'outline'}>
 					{transactionStatus[details.status]}
 				</Badge>
+			{/snippet}
+			{#snippet actions()}
+				<Button
+					href={withSearchParams(resolve('/(app)/me/activity'), { tab: 'transactions' })}
+					variant="outline"
+					size="sm"
+				>
+					Transaction history
+				</Button>
+				{#if details.status === 'PROPOSED' || details.status === 'AGREED'}
+					{#key details.id}
+						<ConfirmAction
+							label="Cancel exchange"
+							title="Cancel this exchange?"
+							description={details.status === 'AGREED'
+								? 'The reservation is released and the listing becomes available again.'
+								: 'The pending proposal will be closed.'}
+							confirmLabel="Confirm cancellation"
+							pending={cancel.pending}
+							error={cancel.error?.message}
+							reset={cancel.reset}
+							run={async () => !!(await cancel.submit(details.id))?.ok}
+						/>
+					{/key}
+				{/if}
 			{/snippet}
 		</PageHeader>
 

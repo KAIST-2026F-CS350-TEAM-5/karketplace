@@ -9,6 +9,7 @@ import type {
 	ListingSearch,
 	LoginInput,
 	Message,
+	MyActivity,
 	PageEnvelope,
 	ProposalInput,
 	RegisterInput,
@@ -80,5 +81,7 @@ export interface KarketplaceGateway {
 	proposeExchange(conversationId: string, input: ProposalInput): Promise<Result<TransactionDetail>>;
 	replyToProposal(arrangementId: string, reply: ProposalReply): Promise<Result<TransactionDetail>>;
 	getTransaction(id: string, signal: AbortSignal): Promise<Result<TransactionDetail>>;
+	cancelTransaction(id: string): Promise<Result<TransactionDetail>>;
+	getMyActivity(signal: AbortSignal): Promise<Result<MyActivity>>;
 	dispose(): void;
 }

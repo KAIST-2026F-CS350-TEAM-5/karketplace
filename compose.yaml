@@ -1,15 +1,18 @@
-# Karketplace: PostgreSQL, Valkey, RustFS and the API on one machine.
+# Karketplace: the whole system on one machine, as it is deployed. The browser sees one origin:
 #   cp .env.example .env
 #   podman-compose up -d --build      (or: docker compose up -d --build)
-#   curl -i http://localhost:3001/api/v1/health
-# Only `api` publishes a host port, on 127.0.0.1 (KARKETPLACE_API_PORT, default 3001), for the web
-# dev server's proxy (apps/web, KARKETPLACE_API_PROXY_TARGET). Postgres, Valkey and RustFS are
-# reachable only inside the compose network; compose.dev.yaml publishes them on localhost for
-# `pnpm api:dev`. Works with Docker Compose v2 and podman-compose 1.6.
+#   open http://localhost:8080
+# Only `proxy` (Caddy, deploy/proxy/Caddyfile) publishes a host port, on 127.0.0.1
+# (KARKETPLACE_HTTP_PORT, default 8080). It sends /api/* and /ws to `api` and everything else to
+# `web`. Postgres, Valkey, RustFS, the API and the web server are reachable only inside the compose
+# network; compose.dev.yaml publishes the first three on localhost for `pnpm api:dev`. Works with
+# Docker Compose v2 and podman-compose 1.6.
 #
 # Start order: postgres healthy -> migrate runs `prisma migrate deploy` and exits -> api starts
-# (once valkey and rustfs are healthy too). The API image is tagged
-# localhost/karketplace-api:${KARKETPLACE_TAG:-local}.
+# (once valkey and rustfs are healthy too); web starts on its own (it never calls the API from the
+# server; the browser does, through the proxy) -> proxy starts when api and web are healthy. The
+# images are tagged localhost/karketplace-api:${KARKETPLACE_TAG:-local} and
+# localhost/karketplace-web:${KARKETPLACE_TAG:-local}.
 #
 # Notes for podman-compose: it maps `service_completed_successfully` to "container stopped" and does
 # not check the exit code, so a failed migration does not hold the API back there. Check
@@ -22,9 +25,9 @@ x-api-environment: &api-environment
   NODE_ENV: production
   PORT: '3001'
   LOG_FORMAT: ${LOG_FORMAT:-text}
-  # Nothing in the stack sits in front of the API yet, so X-Forwarded-For is not trusted and the
-  # rate limits key on the connecting address.
-  TRUST_PROXY: 'false'
+  # Only the proxy reaches the API, and Caddy replaces any X-Forwarded-For a client sends, so the
+  # header holds the real client address, which the rate limits key on.
+  TRUST_PROXY: 'true'
   DATABASE_URL: postgresql://${POSTGRES_USER:-karketplace}:${POSTGRES_PASSWORD:-karketplace}@postgres:5432/${POSTGRES_DB:-karketplace}
   VALKEY_URL: redis://valkey:6379
   S3_ENDPOINT: http://rustfs:9000
@@ -33,7 +36,9 @@ x-api-environment: &api-environment
   S3_ACCESS_KEY: ${S3_ACCESS_KEY:-karketplace}
   S3_SECRET_KEY: ${S3_SECRET_KEY:-karketplace-secret}
   JWE_SECRET: ${JWE_SECRET:?set JWE_SECRET in .env (see .env.example)}
-  APP_ORIGIN: ${APP_ORIGIN:-http://localhost:5173}
+  # The origins the API accepts: the proxy's, and the web dev server's if set (an empty entry is
+  # dropped).
+  APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080},${KARKETPLACE_DEV_ORIGIN:-}
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
   EMAIL_SENDER: ${EMAIL_SENDER:-log}
   RESEND_API_KEY: ${RESEND_API_KEY:-}
@@ -111,8 +116,6 @@ services:
       dockerfile: apps/api/Dockerfile
     restart: unless-stopped
     environment: *api-environment
-    ports:
-      - '127.0.0.1:${KARKETPLACE_API_PORT:-3001}:3001'
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -132,6 +135,40 @@ services:
       timeout: 5s
       retries: 6
       start_period: 20s
+
+  web:
+    image: localhost/karketplace-web:${KARKETPLACE_TAG:-local}
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: '3000'
+      # One origin: the URL the browser opens, through the proxy.
+      ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  proxy:
+    image: docker.io/library/caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${KARKETPLACE_HTTP_PORT:-8080}:80'
+    volumes:
+      - ./deploy/proxy/Caddyfile:/etc/caddy/Caddyfile:ro,z
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
 
 volumes:
   postgres-data:

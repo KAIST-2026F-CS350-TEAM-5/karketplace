@@ -229,6 +229,8 @@ export interface TransactionDetail {
 	history: ExchangeArrangement[];
 	providerConfirmedAt: IsoDateTime | null;
 	receiverConfirmedAt: IsoDateTime | null;
+	/** Whether the current participant can submit a completion confirmation. */
+	canConfirmCompletion?: boolean;
 	completedAt: IsoDateTime | null;
 	canceledAt: IsoDateTime | null;
 	/** `null` when the system canceled it (removal, competing reservation, overdue exchange). */

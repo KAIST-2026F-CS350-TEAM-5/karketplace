@@ -197,6 +197,15 @@ export const routes = {
 		etag: true,
 		errors: ['NOT_FOUND', 'CONFLICT']
 	}),
+	confirmTransactionCompletion: route<TransactionDetail>()({
+		method: 'PUT',
+		path: '/transactions/:id/completion-confirmations/me',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		etag: true,
+		errors: ['NOT_FOUND', 'FORBIDDEN', 'RESTRICTED', 'CONFLICT']
+	}),
 	getMyActivity: route<MyActivity>()({
 		method: 'GET',
 		path: '/me/activity',

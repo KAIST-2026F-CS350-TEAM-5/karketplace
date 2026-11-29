@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type WebSocketRoute } from '@playwright/test';
 import {
 	SESSION_COOKIE,
 	type CurrentUser,
@@ -153,6 +153,7 @@ test('FR-TRANS-04/06: browse personal activity and confirm a cancellation', asyn
 		.getByRole('list', { name: 'Transaction history' })
 		.getByRole('link', { name: /Desk lamp/ })
 		.click();
+	await expect(page.getByRole('button', { name: 'Confirm handover' })).toHaveCount(0);
 	await page.getByRole('button', { name: 'Cancel exchange' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Go back' }).click();
 	expect(canceled).toBe(false);
@@ -162,4 +163,129 @@ test('FR-TRANS-04/06: browse personal activity and confirm a cancellation', asyn
 	await expect(page.getByRole('button', { name: 'Cancel exchange' })).toHaveCount(0);
 	await page.getByRole('link', { name: 'Transaction history', exact: true }).click();
 	await expect(page.getByRole('list', { name: 'Transaction history' })).toContainText('Canceled');
+});
+
+test('FR-TRANS-03/FR-REV-01: confirm a handover and open reviews after completion', async ({
+	page,
+	context,
+	baseURL
+}) => {
+	await context.addCookies([
+		{ name: SESSION_COOKIE, value: 'completion-fixture', url: baseURL, httpOnly: true }
+	]);
+	const realtime: { socket?: WebSocketRoute } = {};
+	await page.routeWebSocket('**/ws', (socket) => {
+		realtime.socket = socket;
+	});
+	const writes: { method: string; body: string | null }[] = [];
+	let detail: TransactionDetail = { ...tx, canConfirmCompletion: true };
+	await page.route('**/api/v1/**', (route) => {
+		const request = route.request();
+		const path = new URL(request.url()).pathname;
+		if (path === '/api/v1/me') return route.fulfill({ json: { data: student } });
+		if (path === '/api/v1/transactions/lamp-exchange/completion-confirmations/me') {
+			writes.push({ method: request.method(), body: request.postData() });
+			detail = { ...detail, providerConfirmedAt: now, canConfirmCompletion: false, version: 2 };
+			return route.fulfill({ json: { data: detail } });
+		}
+		if (path === '/api/v1/transactions/lamp-exchange')
+			return route.fulfill({ json: { data: detail } });
+		if (path === '/api/v1/me/activity')
+			return route.fulfill({
+				json: {
+					data: {
+						...activity,
+						transactions: activity.transactions.map((item) => ({
+							...item,
+							listing: detail.listing,
+							status: detail.status,
+							canReview: detail.status === 'COMPLETED'
+						}))
+					}
+				}
+			});
+		return route.fulfill({ status: 404 });
+	});
+
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/transactions/lamp-exchange');
+	const handover = page.getByRole('button', { name: 'Confirm handover' });
+	const dialog = page.getByRole('alertdialog', { name: 'Confirm the handover?' });
+	await handover.click();
+	await dialog.getByRole('button', { name: 'Go back' }).click();
+	expect(writes).toHaveLength(0);
+	await handover.click();
+	await dialog.getByRole('button', { name: 'Confirm completion' }).click();
+	await expect(page.getByRole('status')).toContainText(
+		'You confirmed the handover. Waiting for Interested Student.'
+	);
+	await expect(handover).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Write a review' })).toHaveCount(0);
+	expect(writes).toEqual([{ method: 'PUT', body: null }]);
+
+	await expect.poll(() => !!realtime.socket).toBe(true);
+	detail = {
+		...detail,
+		listing: { ...listing, status: 'COMPLETED' },
+		status: 'COMPLETED',
+		receiverConfirmedAt: now,
+		completedAt: now,
+		version: 3
+	};
+	realtime.socket!.send(
+		JSON.stringify({
+			type: 'transaction.updated',
+			transactionId: tx.id,
+			conversationId: tx.conversationId
+		})
+	);
+
+	await expect(page.getByText('Completed', { exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Write a review' })).toBeVisible();
+	await expect(page.getByText('Waiting for Interested Student.')).toHaveCount(0);
+	await page.getByRole('link', { name: 'Transaction history', exact: true }).click();
+	await expect(page.getByRole('list', { name: 'Transaction history' })).toContainText('Completed');
+});
+
+test('FR-TRANS-03: refresh the transaction when a completion confirmation conflicts', async ({
+	page,
+	context,
+	baseURL
+}) => {
+	await context.addCookies([
+		{ name: SESSION_COOKIE, value: 'completion-conflict', url: baseURL, httpOnly: true }
+	]);
+	await page.routeWebSocket('**/ws', () => {});
+	let detail: TransactionDetail = { ...tx, canConfirmCompletion: true };
+	let confirmations = 0;
+	await page.route('**/api/v1/**', (route) => {
+		const path = new URL(route.request().url()).pathname;
+		if (path === '/api/v1/me') return route.fulfill({ json: { data: student } });
+		if (path === '/api/v1/transactions/lamp-exchange/completion-confirmations/me') {
+			confirmations++;
+			detail = {
+				...detail,
+				listing: { ...listing, status: 'AVAILABLE' },
+				status: 'CANCELED',
+				canceledAt: now,
+				canConfirmCompletion: false,
+				version: 2
+			};
+			return route.fulfill({
+				status: 409,
+				json: { error: { code: 'CONFLICT', message: 'The reservation has been canceled.' } }
+			});
+		}
+		if (path === '/api/v1/transactions/lamp-exchange')
+			return route.fulfill({ json: { data: detail } });
+		return route.fulfill({ status: 404 });
+	});
+
+	await page.goto('/transactions/lamp-exchange');
+	await page.getByRole('button', { name: 'Confirm handover' }).click();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm completion' }).click();
+	await expect(page.getByText('Canceled', { exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Confirm handover' })).toHaveCount(0);
+	await expect(page.getByRole('alertdialog')).toHaveCount(0);
+	expect(confirmations).toBe(1);
 });

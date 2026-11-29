@@ -26,9 +26,10 @@ Run them with `pnpm --filter @karketplace/api <script>`, or `pnpm test:api` from
 localhost; every variable is explained in the file. `src/config/config.schema.ts` validates the
 whole environment at start-up and refuses to start with a list of every invalid variable. Secret
 values (`DATABASE_URL` and `VALKEY_URL`, which may carry passwords, `S3_ACCESS_KEY`,
-`S3_SECRET_KEY`, `JWE_SECRET`, `RESEND_API_KEY`) are never printed; the rejected value of another
-setting, such as `LOG_FORMAT=xml` or an `APP_ORIGIN` entry that is not an origin, may be. It is the
-only code that reads `process.env`: everything else injects `AppConfig` with `@Inject(APP_CONFIG)`.
+`S3_SECRET_KEY`, `JWE_SECRET`, `RESEND_API_KEY`) are never printed, and an `APP_ORIGIN` entry
+that is not an origin is named by its position only, since a pasted URL may carry a password. The
+rejected value of another setting, such as `LOG_FORMAT=xml`, may be printed. It is the only code
+that reads `process.env`: everything else injects `AppConfig` with `@Inject(APP_CONFIG)`.
 
 Prisma 7 does not read `.env` itself; the `db:*` scripts pass it with
 `node --env-file-if-exists=.env`, and a `DATABASE_URL` in the environment works as well.

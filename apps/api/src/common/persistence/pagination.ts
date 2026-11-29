@@ -6,7 +6,7 @@
  * it in that order. Repositories use it like this:
  *
  *   const order = [{ field: 'createdAt', direction: 'desc', type: 'date' },
- *                  { field: 'id', direction: 'asc' }] as const satisfies SortKey[];
+ *                  { field: 'id', direction: 'asc', type: 'uuid' }] as const satisfies SortKey[];
  *   const after = decodeCursor(query.cursor, order);          // VALIDATION on a bad cursor
  *   const rows = await this.db.listing.findMany({
  *     where: { AND: [filters, keysetWhere(order, after)] },
@@ -37,8 +37,12 @@ export interface SortKey {
 	/** Top-level scalar field of the model (no relations). */
 	readonly field: string;
 	readonly direction: 'asc' | 'desc';
-	/** How the value round-trips through the cursor. Default `string`. */
-	readonly type?: 'string' | 'number' | 'date';
+	/**
+	 * How the value round-trips through the cursor, and what a cursor must hold for it. Default
+	 * `string`. Use `uuid` for `@db.Uuid` columns (every model id), so a malformed id in a cursor
+	 * is a VALIDATION error before any query is built.
+	 */
+	readonly type?: 'string' | 'uuid' | 'number' | 'date';
 	/** The column is nullable; nulls sort after all values whatever the direction. */
 	readonly nulls?: 'last';
 }
@@ -46,6 +50,9 @@ export interface SortKey {
 type KeyValue = string | number | Date | null;
 
 const BAD_CURSOR = 'This page link is not valid.';
+
+/** A UUID as PostgreSQL writes it (Prisma passes it through unchanged). */
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 
 export function encodeCursor(values: readonly KeyValue[]): string {
 	const plain = values.map((value) => (value instanceof Date ? value.toISOString() : value));
@@ -87,6 +94,9 @@ export function decodeCursor(
 				if (!date || Number.isNaN(date.getTime())) throw validation(BAD_CURSOR);
 				return date;
 			}
+			case 'uuid':
+				if (typeof value !== 'string' || !UUID.test(value)) throw validation(BAD_CURSOR);
+				return value;
 			default:
 				if (typeof value !== 'string') throw validation(BAD_CURSOR);
 				return value;

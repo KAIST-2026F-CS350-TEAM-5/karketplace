@@ -23,6 +23,16 @@ function isOrigin(value: string): boolean {
 	return (protocol === 'http:' || protocol === 'https:') && origin === value;
 }
 
+/** "entry 2 of 3 is not an origin": positions count from 1, empty entries included. */
+function notOrigins(entries: readonly string[]): string {
+	const positions = entries.flatMap((entry, index) =>
+		entry !== '' && !isOrigin(entry) ? [index + 1] : []
+	);
+	return positions.length === 1
+		? `entry ${positions[0]} of ${entries.length} is not an origin`
+		: `entries ${positions.join(', ')} of ${entries.length} are not origins`;
+}
+
 const ConfigSchema = v.pipe(
 	v.object({
 		NODE_ENV: v.optional(v.picklist(['development', 'production']), 'development'),
@@ -51,25 +61,19 @@ const ConfigSchema = v.pipe(
 		),
 		APP_ORIGIN: v.pipe(
 			required('APP_ORIGIN'),
-			v.transform((value) =>
-				value
-					.split(',')
-					.map((origin) => origin.trim().replace(/\/+$/, ''))
-					.filter(Boolean)
+			v.transform((value) => value.split(',').map((entry) => entry.trim().replace(/\/+$/, ''))),
+			// The origin guard and the /ws handshake compare the Origin header with these exactly.
+			// A rejected entry is named by its position only: a pasted URL may carry a password.
+			v.check(
+				(entries) => entries.every((entry) => entry === '' || isOrigin(entry)),
+				({ input }) =>
+					'APP_ORIGIN must be one or more comma-separated origins such as https://market.example; ' +
+					notOrigins(input)
 			),
+			v.transform((entries) => entries.filter(Boolean)),
 			v.check(
 				(origins) => origins.length > 0,
 				'APP_ORIGIN must be one or more comma-separated origins'
-			),
-			// The origin guard and the /ws handshake compare the Origin header with these exactly.
-			v.check(
-				(origins) => origins.every(isOrigin),
-				({ input }) =>
-					'APP_ORIGIN must be one or more comma-separated origins such as https://market.example; ' +
-					`not an origin: ${input
-						.filter((origin) => !isOrigin(origin))
-						.map((origin) => JSON.stringify(origin))
-						.join(', ')}`
 			)
 		),
 		COOKIE_SECURE: bool(false),
@@ -132,8 +136,9 @@ let cached: AppConfig | undefined;
 /**
  * Parse the environment. Throws with every problem listed by variable name. The messages of the
  * variables that hold or may carry secrets (`DATABASE_URL`, `VALKEY_URL`, `S3_ACCESS_KEY`,
- * `S3_SECRET_KEY`, `JWE_SECRET`, `RESEND_API_KEY`) never contain the value; a rejected value of
- * another setting (`LOG_FORMAT`, an `APP_ORIGIN` entry, ...) may be quoted.
+ * `S3_SECRET_KEY`, `JWE_SECRET`, `RESEND_API_KEY`, and `APP_ORIGIN`, where a pasted URL may
+ * carry a password) never contain the value; a rejected value of another setting (`LOG_FORMAT`,
+ * `NODE_ENV`, ...) may be quoted.
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 	if (cached && env === process.env) return cached;

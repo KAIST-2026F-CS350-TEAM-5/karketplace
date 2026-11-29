@@ -164,14 +164,25 @@ describe('NFR-QUAL-07: the API validates its configuration before it starts', ()
 			['credentials', 'https://user@market.example'],
 			['upper case', 'https://Market.Example'],
 			['the default port spelled out', 'https://market.example:443']
-		])('rejects an entry with %s and names it', (_case, entry) => {
+		])('rejects an entry with %s and gives its position', (_case, entry) => {
 			const message = errorOf(() =>
 				loadConfig({ ...REQUIRED, APP_ORIGIN: `http://localhost:5173,${entry}` })
 			);
 
 			expect(message.split('\n')).toEqual([
 				'Invalid configuration:',
-				`  - APP_ORIGIN: APP_ORIGIN must be one or more comma-separated origins such as https://market.example; not an origin: ${JSON.stringify(entry)}`
+				'  - APP_ORIGIN: APP_ORIGIN must be one or more comma-separated origins such as https://market.example; entry 2 of 2 is not an origin'
+			]);
+		});
+
+		it('counts empty entries when it gives the positions', () => {
+			const message = errorOf(() =>
+				loadConfig({ ...REQUIRED, APP_ORIGIN: 'http://localhost:5173,,nope,ftp://market.example' })
+			);
+
+			expect(message.split('\n')).toEqual([
+				'Invalid configuration:',
+				'  - APP_ORIGIN: APP_ORIGIN must be one or more comma-separated origins such as https://market.example; entries 3, 4 of 4 are not origins'
 			]);
 		});
 
@@ -270,7 +281,9 @@ describe('NFR-SEC-01: configuration errors never print secret values', () => {
 				S3_SECRET_KEY: 'hunter2-secret',
 				EMAIL_SENDER: 'resend',
 				RESEND_API_KEY: 're_hunter2',
-				LOG_FORMAT: 'xml'
+				LOG_FORMAT: 'xml',
+				// Rejected (an origin has no credentials), and a pasted URL like this carries a password.
+				APP_ORIGIN: 'http://localhost:5173,https://admin:hunter2@market.example'
 			})
 		);
 
@@ -279,7 +292,21 @@ describe('NFR-SEC-01: configuration errors never print secret values', () => {
 			'  - LOG_FORMAT: Invalid type: Expected ("text" | "json") but received "xml"',
 			'  - DATABASE_URL: DATABASE_URL must be a URL',
 			'  - VALKEY_URL: VALKEY_URL must be a URL',
-			'  - JWE_SECRET: JWE_SECRET must be 32 bytes encoded as base64url'
+			'  - JWE_SECRET: JWE_SECRET must be 32 bytes encoded as base64url',
+			'  - APP_ORIGIN: APP_ORIGIN must be one or more comma-separated origins such as https://market.example; entry 2 of 2 is not an origin'
 		]);
+	});
+
+	it.each([
+		['a user and password', 'https://admin:hunter2@market.example'],
+		['a password and a path', 'https://:hunter2@market.example/admin'],
+		['a token in the query', 'https://market.example?token=hunter2']
+	])('never prints an APP_ORIGIN entry with %s', (_case, entry) => {
+		const message = errorOf(() => loadConfig({ ...REQUIRED, APP_ORIGIN: entry }));
+
+		expect(message).toContain('APP_ORIGIN');
+		expect(message).toContain('entry 1 of 1');
+		expect(message).not.toContain(entry);
+		expect(message).not.toContain('hunter2');
 	});
 });

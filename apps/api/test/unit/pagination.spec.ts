@@ -296,4 +296,35 @@ describe('NFR-QUAL-03: a malformed page link is a VALIDATION error', () => {
 		expect(decodeCursor(undefined, NEWEST)).toBeNull();
 		expect(decodeCursor('', NEWEST)).toBeNull();
 	});
+
+	// Model ids are PostgreSQL `uuid` columns: a well-formed cursor with a bad id must stop here,
+	// before `keysetWhere` hands the id to the database.
+	describe('ids of uuid columns', () => {
+		const BY_ID = [
+			{ field: 'createdAt', direction: 'desc', type: 'date' },
+			{ field: 'id', direction: 'asc', type: 'uuid' }
+		] as const satisfies SortKey[];
+		const ID = '0b9c3c1e-8a7e-4d5f-9a62-3f1f6f0b2c11';
+
+		it('accepts the ids the database writes', () => {
+			const page = toPage([{ id: ID, createdAt: at('10:00'), price: null }, ROWS[0]!], 1, BY_ID);
+
+			expect(decodeCursor(page.nextCursor!, BY_ID)).toEqual([at('10:00'), ID]);
+		});
+
+		it.each([
+			['not a UUID', 'c'],
+			['one character short', ID.slice(0, -1)],
+			['a character that is not hexadecimal', `${ID.slice(0, -1)}g`],
+			['surrounded by spaces', ` ${ID} `],
+			['empty', ''],
+			['a number', 42]
+		])('refuses an id that is %s', (_case, id) => {
+			const error = rejection(() => decodeCursor(encodeCursor([at('10:00'), id]), BY_ID));
+
+			expect(error).toBeInstanceOf(AppError);
+			expect(error.code).toBe('VALIDATION');
+			expect(error.message).toBe('This page link is not valid.');
+		});
+	});
 });

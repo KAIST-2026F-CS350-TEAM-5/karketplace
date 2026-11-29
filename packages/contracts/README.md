@@ -22,12 +22,13 @@ roles and every business rule.
 
 A route entry names its method, path template, session requirement, success status, response
 kind, request schemas and the error codes it may raise. Path parameters, the request body, the
-query and the response data are typed from that entry. See `routes.ts` for the meeting proposal,
-arrangement response and transaction detail endpoints.
+query and the response data are typed from that entry. See `routes.ts` for the registration,
+sign-in and session endpoints (their paths are the `AUTH_PATHS` the web client uses, checked in
+`checks.ts`) and the meeting proposal, arrangement response and transaction detail endpoints.
 
 Consumers import from `@karketplace/contracts`. TypeScript reads the source types; runtime
 imports use `dist`, built before the web app by the workspace's dependency order. `pnpm dev`
 first builds this package, then watches it alongside the web client.
 
 Run `pnpm --filter @karketplace/contracts test:unit` for the URL builder, validation answer,
-paging and socket event tests. The root `pnpm test:unit` runs them before the web unit tests.
+request schema, paging and socket event tests. The root `pnpm test:unit` runs them before the web unit tests.

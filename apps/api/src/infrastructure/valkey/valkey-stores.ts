@@ -5,7 +5,7 @@
  *
  * Key layout (all prefixed `kp:`):
  *   code:<purpose>:<email>          code hash, EX = code TTL
- *   code:<purpose>:<email>:tries    wrong attempts, same TTL
+ *   code:<purpose>:<email>:tries    attempts counted, same TTL
  *   code:<purpose>:<email>:cooldown resend cooldown
  *   bl:<jti>                        revoked token, EXAT = token exp
  *   restr:<userId>                  JSON of active restrictions, EX = ttl
@@ -27,7 +27,7 @@ export type CodePurpose = 'verify' | 'reset';
 export interface StoredCode {
 	/** Whatever the auth service stored (a hash of the code, never the code itself). */
 	codeHash: string;
-	/** Wrong attempts so far. */
+	/** Attempts counted so far. */
 	attempts: number;
 }
 
@@ -51,6 +51,12 @@ export abstract class VerificationCodeStore {
 	): Promise<void>;
 	/** The outstanding code, or `null` when none or expired. */
 	abstract get(purpose: CodePurpose, email: string): Promise<StoredCode | null>;
+	/**
+	 * Count one attempt at the outstanding code and return it with the attempts counted so far,
+	 * this one included, in one atomic step: of many checks at once each gets its own number.
+	 * `null` when there is no code.
+	 */
+	abstract countAttempt(purpose: CodePurpose, email: string): Promise<StoredCode | null>;
 	/** Count one wrong attempt; returns the attempts used. */
 	abstract recordFailure(purpose: CodePurpose, email: string): Promise<number>;
 	/** Delete the code (used or spent). */
@@ -93,6 +99,18 @@ export class ValkeyVerificationCodeStore extends VerificationCodeStore {
 		const key = this.key(purpose, email);
 		const [codeHash, tries] = await this.valkey.mget(key, `${key}:tries`);
 		return codeHash ? { codeHash, attempts: Number(tries ?? 0) } : null;
+	}
+
+	async countAttempt(purpose: CodePurpose, email: string): Promise<StoredCode | null> {
+		const key = this.key(purpose, email);
+		const [[, codeHash], [, attempts], [, ttl]] = (await this.valkey
+			.multi()
+			.get(key)
+			.incr(`${key}:tries`)
+			.ttl(key)
+			.exec()) as [[unknown, string | null], [unknown, number], [unknown, number]];
+		if (attempts === 1) await this.valkey.expire(`${key}:tries`, ttl > 0 ? ttl : 60);
+		return codeHash ? { codeHash, attempts } : null;
 	}
 
 	async recordFailure(purpose: CodePurpose, email: string): Promise<number> {

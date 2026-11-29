@@ -4,7 +4,8 @@ The Karketplace server: NestJS 12 (ESM) with Prisma 7 on PostgreSQL, Valkey and 
 object storage (RustFS). REST lives under `/api/v1` and the WebSocket endpoint is `/ws`; the wire
 contract is `@karketplace/contracts` (`packages/contracts`): routes, schemas, envelopes, error codes
 and socket events. The API currently has its request pipeline, the domain event bus, the ports to
-the external services and `GET /api/v1/health`; the feature modules are added one at a time.
+the external services, `GET /api/v1/health` and accounts (registration with email verification,
+sessions, password reset, `GET /api/v1/me`); the other feature modules are added one at a time.
 
 ## Run
 
@@ -28,6 +29,58 @@ The bucket (`S3_BUCKET`) is created at start-up when it is missing. Emails are p
 while `EMAIL_SENDER=log`. The root `pnpm dev` builds the contracts, then runs their watcher and the
 web app; it does not start the API.
 
+## Accounts
+
+Sign-up needs a `.kaist.ac.kr` address and a password of 8 characters to 72 bytes. With
+`EMAIL_SENDER=log` the verification and reset codes are read from the API log, where the whole
+email is printed (`LOG [Email] To: …`); they are never in a response. From a shell (curl sends no
+`Origin`, which the origin check lets through; a browser page must be on an `APP_ORIGIN`):
+
+```sh
+api=http://localhost:3001/api/v1
+json='content-type: application/json'
+curl -i -X POST $api/auth/register -H "$json" \
+  -d '{"name":"Kim Student","email":"kim@kaist.ac.kr","password":"long enough"}'
+# 201; the 6-digit code is in the API log
+curl -i -X POST $api/auth/verify-email -H "$json" -d '{"email":"kim@kaist.ac.kr","code":"123456"}'
+curl -i -c cookies.txt -X POST $api/auth/login -H "$json" \
+  -d '{"email":"kim@kaist.ac.kr","password":"long enough"}'
+curl -i -b cookies.txt $api/me
+curl -i -b cookies.txt -X POST $api/auth/logout
+```
+
+- An address registers once: signing up again with it, verified or not, answers DUPLICATE_EMAIL
+  and changes nothing. A student who lost the code asks for a new one; one who forgot the
+  password verifies first, then resets it.
+- A code is valid for 10 minutes and 5 attempts, each counted before the code is compared (so
+  guesses sent at once use them up too). `POST /auth/resend-code` sends a new verification code
+  once 60 seconds have passed since the last one (the first comes with sign-up); the old code
+  stops working. Verifying does not sign in.
+- `POST /auth/request-password-reset` answers 204 for any address and emails a code only to an
+  active account; `POST /auth/reset-password` with `{ email, code, password }` sets the new
+  password and ends every session of the account.
+- Sign-in, sign-up, resend and reset are rate limited per client address (sign-in and sign-up
+  also per email) in Valkey; over the limit they answer RATE_LIMITED with `Retry-After`, except a
+  reset request, which still answers 204 and sends nothing. Behind a reverse proxy set
+  `TRUST_PROXY=true`, or every client counts as the proxy.
+- Administrators: after `pnpm --filter @karketplace/api build`, run
+  `pnpm --filter @karketplace/api admin:grant kim@kaist.ac.kr`. Only a verified account can be
+  granted the role, and nothing in the HTTP API can grant it. The role is read from the database
+  on every request, so an open session becomes an administrator at once.
+
+**Sessions.** Signing in sets the `access_token` cookie: HttpOnly, SameSite=Lax, 30 days, Path
+`PUBLIC_BASE_PATH` or `/`, and `Secure` when `COOKIE_SECURE=true` (keep it `false` only for plain
+HTTP on localhost). Its value is a JWE (`dir` + `A256GCM`) encrypted with `JWE_SECRET`, 32 random
+bytes in base64url, carrying the user id, a token id, the account's `tokenVersion` and the expiry;
+it is never renewed. Every request that reads a session decrypts the token, checks that its id is
+not on the Valkey blacklist (sign-out puts it there until the token would have expired), that the
+account is active and verified, and that `tokenVersion` still matches (a password reset raises
+it). A new `JWE_SECRET` ends every session and every outstanding code, whose stored hash is keyed
+from it. While Valkey cannot be reached, the blacklist check is skipped with a warning in the log
+and the database checks decide alone: a token signed out on one device stays usable until Valkey
+is back, while a password reset still ends every session. The `/auth/*` routes, which all use
+Valkey (rate limits, codes, the blacklist), answer an error meanwhile.
+
 ## Scripts
 
 Run them with `pnpm --filter @karketplace/api <script>`, or `pnpm test:api` from the root.
@@ -43,6 +96,7 @@ Run them with `pnpm --filter @karketplace/api <script>`, or `pnpm test:api` from
 | `db:generate` | Generate the Prisma client into `src/generated/prisma` (not committed).         |
 | `db:deploy`   | Apply the pending migrations to `DATABASE_URL`.                                 |
 | `db:migrate`  | Create a migration from changes to `prisma/schema.prisma` and apply it.         |
+| `admin:grant` | `admin:grant <email>` makes a verified account an administrator; needs `build`. |
 
 ## Configuration
 
@@ -74,8 +128,11 @@ Prisma 7 does not read `.env` itself; the `db:*` scripts pass it with
   `ObjectStorage`, `PushSender`, `RealtimePublisher`, `VerificationCodeStore`, `TokenBlacklist`,
   `RestrictionCache`, `JobLock`, `RateLimiter`; the `VALKEY` and `VALKEY_SUB` clients.
 - `src/modules/<feature>`: one directory per feature. Now `health` (the probe, not a feature; see
-  Layering) and `realtime`, which so far holds only the `/ws` handshake adapter; it refuses every
-  handshake until sessions and the socket gateway exist.
+  Layering); `users` (accounts, the restriction policy and its cache, `GET /me`, the `admin:grant`
+  command in `cli/`); `auth` (registration, verification codes, sessions, password hashing and
+  reset, rate limits, the global `AuthGuard` and the `/ws` handshake check); and `realtime`, which
+  so far holds only the `/ws` handshake adapter. No socket gateway exists yet, so `/ws` answers
+  404 to every upgrade.
 
 ## Layering (every feature module)
 
@@ -83,9 +140,16 @@ controller (`@Endpoint` methods, no logic) → application service (`@Transactio
 rule checks, events) → domain policy (pure functions and state tables, no I/O,
 `<feature>.policy.ts`) → repository port (abstract class) → Prisma adapter
 (`extends PrismaRepository`, uses `this.db`). Modules call each other only through exported
-services, never through repositories. Files: `<feature>.controller.ts`, `<feature>.service.ts`,
-`<feature>.policy.ts`, `<entity>.repository.ts`, `prisma-<entity>.repository.ts`,
-`<feature>.views.ts` (record → contract view).
+services, never through repositories; a service file may re-export the record type and the pure
+rules its callers need (`users.service.ts` re-exports `UserRecord` and `canSignIn`).
+
+Files: `<feature>.controller.ts`, `<feature>.service.ts`, `<feature>.policy.ts`,
+`<entity>.repository.ts`, `prisma-<entity>.repository.ts`, `<feature>.views.ts` (record →
+contract view). A feature with several resources or use cases splits them by name instead: one
+controller per resource (`me.controller.ts`), one service per use case (`registration.service.ts`,
+`password-reset.service.ts`, `session.service.ts`, `accounts.service.ts`), one policy per topic
+(`restriction.policy.ts`). Other files are named after the one thing they hold
+(`auth.guard.ts`, `password-hasher.ts`, `verification-codes.ts`).
 
 Health is not a feature module and is the one exception: `HealthController` probes the
 infrastructure directly (`PrismaService`, the `VALKEY` client, `ObjectStorage`) and holds that
@@ -96,7 +160,7 @@ probe logic itself, with no service, repository or store port in between.
 1. **Routes.** Add the route to `routes.ts` in the contracts, then declare the handler with
    `@Endpoint(routes.x)` in a `@Controller()` without a prefix. Read input with `@ValidBody()`,
    `@ValidQuery()`, `@IdParam('id')` (a malformed id becomes the nil UUID, so your lookup answers
-   NOT_FOUND) and `@IfMatchVersion()`. Return `EndpointReturn<typeof routes.x>`: the view for
+   NOT_FOUND), `@IfMatchVersion()` and `@ClientIp()` (the address rate limits count). Return `EndpointReturn<typeof routes.x>`: the view for
    `data`, a `Page<T>` for `page`, nothing for `none`, a `StreamableFile` for `binary`. The
    interceptor validates the body and query (VALIDATION via `validationErrorBody`), wraps
    `{ data }` / `{ data, page }`, sends 204 without a body, and sets `ETag` from `version` on
@@ -132,11 +196,18 @@ probe logic itself, with no service, repository or store port in between.
    `<port>.port.ts`. Feature code injects the port; unit tests pass a fake.
 7. **Audit.** `AuditLogService.record({ action, actorId, targetType, targetId })` inside the same
    transaction, so the entry commits or rolls back with the change.
-8. **Callers.** Take the actor with `@CurrentUser() me: Principal`
-   (`common/auth/auth.decorators.ts`), never from the body, the query or a header. Mark a handler
-   without a contract route that needs no session with `@Public()`. The session guard that
-   enforces `routes.x.auth` and `@Public()` comes with accounts and sessions; until then no request
-   carries a session.
+8. **Callers.** Every route is private by default. The global `AuthGuard` enforces
+   `routes.x.auth`: `public` reads no session, `optional` attaches one if present, `user` needs an
+   active, verified account (else UNAUTHENTICATED) and `admin` also role ADMIN, read from the
+   database (else FORBIDDEN). A handler without a contract route needs a session unless it is
+   marked `@Public()`; `@AdminOnly()` raises any handler to administrators; neither lowers a
+   contract route's rule. Take the actor with `@CurrentUser() me: Principal`
+   (`common/auth/auth.decorators.ts`), never from the body, the query or a header.
+   Restrictions: import `UsersModule`, inject `RestrictionPolicy` and call
+   `await restrictions.assertAllowed(me.id, 'POST_CONTENT')` before a guarded action (also
+   `COMMUNICATE`, `TRANSACT`, `REVIEW_OR_REPORT`; scope ALL blocks all of them), which answers
+   RESTRICTED. A restricted account keeps its session. Code that writes a restriction calls
+   `restrictionsChanged(userId)`.
 9. **Origin.** POST, PUT, PATCH and DELETE whose `Origin` (or, without one, `Referer`) is not in
    `APP_ORIGIN` answer FORBIDDEN before any handler runs. Requests with neither header pass
    (they do not come from a browser).
@@ -145,7 +216,10 @@ probe logic itself, with no service, repository or store port in between.
     time and request id; every response carries the id in `X-Request-Id`.
 11. **Tests.** Unit tests live in `test/unit` and use no services. Fake the ports;
     `test/unit/support/http-app.ts` starts the real HTTP pipeline on a random port for controller
-    tests, and `test/unit/support/fake-valkey.ts` stands in for the Valkey client.
+    tests, `test/unit/support/fake-valkey.ts` stands in for the Valkey client, and
+    `test/unit/support/accounts.ts` wires the users and auth services over in-memory fakes. Keep
+    one Nest app open at a time in a test file: nestjs-cls holds its plugin state in a
+    process-wide singleton, so closing one app breaks another that is still running.
 
 ## Database
 

@@ -63,6 +63,22 @@ describe('FR-AUTH-05: a code expires and counts wrong attempts', () => {
 		expect(valkey.keys()).toEqual([]);
 	});
 
+	it('numbers each check of a code, also checks at once, and lets the count expire with it', async () => {
+		const codes = new ValkeyVerificationCodeStore(valkey.client);
+		await codes.save('verify', 'a@kaist.ac.kr', 'hash-1', 600);
+
+		const checks = await Promise.all(
+			Array.from({ length: 3 }, () => codes.countAttempt('verify', 'a@kaist.ac.kr'))
+		);
+
+		expect(checks.map((c) => c?.attempts).sort()).toEqual([1, 2, 3]);
+		expect(checks.every((c) => c?.codeHash === 'hash-1')).toBe(true);
+		valkey.advance(600_000);
+		expect(await codes.countAttempt('verify', 'a@kaist.ac.kr')).toBeNull();
+		valkey.advance(60_000);
+		expect(valkey.keys()).toEqual([]);
+	});
+
 	it('deletes a used code and its attempts', async () => {
 		const codes = new ValkeyVerificationCodeStore(valkey.client);
 		await codes.save('verify', 'a@kaist.ac.kr', 'hash-1', 600);

@@ -1,7 +1,8 @@
 /**
  * Whether a Prisma error is a unique violation (P2002, or Postgres 23505 surfacing through the
- * driver adapter). Used to turn the partial unique index "one AGREED transaction per listing" into
- * the route's CONFLICT message instead of the generic one.
+ * driver adapter). Used to turn a unique index into the route's own error instead of the generic
+ * one: a taken `User.email` into DUPLICATE_EMAIL, the partial index "one AGREED transaction per
+ * listing" into CONFLICT.
  */
 export function isUniqueViolation(error: unknown): boolean {
 	for (let e: unknown = error, depth = 0; e && depth < 5; depth += 1) {

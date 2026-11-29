@@ -12,7 +12,8 @@
 		"test:watch": "prisma generate && vitest",
 		"db:generate": "prisma generate",
 		"db:migrate": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate dev",
-		"db:deploy": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy"
+		"db:deploy": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy",
+		"admin:grant": "node --env-file-if-exists=.env dist/modules/users/cli/admin-grant.js"
 	},
 	"dependencies": {
 		"@aws-sdk/client-s3": "3.1168.0",

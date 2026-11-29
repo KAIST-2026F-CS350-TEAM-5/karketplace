@@ -19,8 +19,7 @@
  * - wraps the result by `route.response`: `data` → `{ data }`, `page` (return a `Page<T>`) →
  *   `{ data, page: { nextCursor } }`, `none` → 204 without body, `binary` → a `StreamableFile`
  *   passed through; sets `ETag` from the result's `version` when `route.etag`.
- * `route.auth` is for the session guard (it reads the route through `getRouteSpec`), which comes
- * with accounts and sessions.
+ * `AuthGuard` (auth module) reads `route.auth` through `getRouteSpec`.
  * Paths and schemas are never retyped in a controller.
  */
 import {

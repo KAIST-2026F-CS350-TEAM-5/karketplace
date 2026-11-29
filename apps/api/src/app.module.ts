@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { CommonModule } from './common/common.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { InfrastructureModule } from './infrastructure/infrastructure.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
 	imports: [
@@ -11,7 +13,9 @@ import { HealthModule } from './modules/health/health.module.js';
 		CommonModule,
 		InfrastructureModule,
 		// Features, one directory each under src/modules.
-		HealthModule
+		HealthModule,
+		AuthModule,
+		UsersModule
 	]
 })
 export class AppModule {}

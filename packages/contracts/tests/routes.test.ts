@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as v from 'valibot';
 import {
+	AUTH_PATHS,
 	PageQuerySchema,
 	buildPath,
 	buildQueryString,
 	routeUrl,
+	routes,
 	validationErrorBody,
 	type RouteSpec
 } from '../src/index.ts';
@@ -108,5 +111,49 @@ test('a validation answer without field issues carries one message', () => {
 	assert.deepEqual(validationErrorBody({}, []), {
 		code: 'VALIDATION',
 		message: 'Check the highlighted fields.'
+	});
+});
+
+test('FR-AUTH-11: each web auth path is the path of the route with the same name', () => {
+	for (const [name, path] of Object.entries(AUTH_PATHS)) {
+		const route: RouteSpec = routes[name as keyof typeof AUTH_PATHS];
+		assert.equal(route.path, path, name);
+		assert.equal(route.method, name === 'getMe' ? 'GET' : 'POST', name);
+	}
+});
+
+test('FR-AUTH-11: only the session restore needs a session; sign-out works with or without one', () => {
+	const rules = Object.fromEntries(
+		Object.keys(AUTH_PATHS).map((name) => [name, routes[name as keyof typeof AUTH_PATHS].auth])
+	);
+	assert.deepEqual(rules, {
+		register: 'public',
+		verifyEmail: 'public',
+		resendVerification: 'public',
+		login: 'public',
+		logout: 'optional',
+		requestPasswordReset: 'public',
+		resetPassword: 'public',
+		getMe: 'user'
+	});
+});
+
+test('NFR-QUAL-03: a sign-up with problems answers one message per field', () => {
+	const result = v.safeParse(routes.register.body, { name: 'K', email: 'kim@gmail.com' });
+	assert.equal(result.success, false);
+	assert.deepEqual(validationErrorBody(routes.register, result.issues ?? []), {
+		code: 'VALIDATION',
+		message: 'Check the highlighted fields.',
+		fieldErrors: {
+			name: 'Enter your name (at least 2 characters).',
+			email: 'Use your KAIST email address ending in kaist.ac.kr.',
+			password: 'Use at least 8 characters.'
+		}
+	});
+	const login = v.safeParse(routes.login.body, { email: 'kim@kaist.ac.kr' });
+	assert.deepEqual(validationErrorBody(routes.login, login.issues ?? []), {
+		code: 'VALIDATION',
+		message: 'Enter your email and password.',
+		fieldErrors: { password: 'Enter your password.' }
 	});
 });

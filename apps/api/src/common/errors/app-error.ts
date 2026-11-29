@@ -51,8 +51,10 @@ export function isAppError(value: unknown): value is AppError {
 export const validation = (message: string, fieldErrors?: Record<string, string>) =>
 	new AppError('VALIDATION', message, { fieldErrors });
 
-export const notFound = (message = 'This item does not exist.') =>
-	new AppError('NOT_FOUND', message);
+export const notFound = (
+	message = 'This item does not exist.',
+	fieldErrors?: Record<string, string>
+) => new AppError('NOT_FOUND', message, { fieldErrors });
 
 export const forbidden = (message = 'You are not allowed to do this.') =>
 	new AppError('FORBIDDEN', message);

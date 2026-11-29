@@ -13,16 +13,64 @@
 import * as v from 'valibot';
 import {
 	CURSOR_MAX,
+	EMAIL_MAX,
+	KAIST_EMAIL_PATTERN,
+	NAME_MAX,
+	NAME_MIN,
 	PAGE_LIMIT_DEFAULT,
 	PAGE_LIMIT_MAX,
+	PASSWORD_MAX_BYTES,
+	PASSWORD_MIN,
 	PROPOSAL_LOCATION_MAX,
 	PROPOSAL_NOTE_MAX,
 	REVIEW_COMMENT_MAX,
 	REVIEW_RATING_MAX,
-	REVIEW_RATING_MIN
+	REVIEW_RATING_MIN,
+	VERIFICATION_CODE_PATTERN
 } from './limits.ts';
 
 /* ------------------------------------------------------------------ building blocks */
+
+/**
+ * `v.object` for a form body: a required field that is missing answers with the message the field
+ * gives a missing value ("Enter your email."), not Valibot's generic `Invalid key: Expected
+ * "email" but received undefined`. Other object issues keep Valibot's message.
+ */
+function form<const TEntries extends v.ObjectEntries>(entries: TEntries) {
+	return v.object(entries, (issue) => {
+		const key = issue.path?.[0]?.key;
+		const field = typeof key === 'string' && Object.hasOwn(entries, key) ? entries[key] : undefined;
+		return (field && v.safeParse(field, undefined).issues?.[0]?.message) || issue.message;
+	});
+}
+
+const NOT_KAIST = 'Use your KAIST email address ending in kaist.ac.kr.';
+const INCORRECT_CREDENTIALS = 'Email or password is incorrect.';
+
+/** An email as typed: present, trimmed and lower-cased. */
+const email = v.pipe(
+	v.string('Enter your email.'),
+	v.trim(),
+	v.toLowerCase(),
+	v.nonEmpty('Enter your email.')
+);
+
+const kaistEmail = v.pipe(
+	email,
+	v.maxLength(EMAIL_MAX, NOT_KAIST),
+	v.regex(KAIST_EMAIL_PATTERN, NOT_KAIST)
+);
+
+/** A new password. Not trimmed: spaces are part of a password. */
+const newPassword = v.pipe(
+	v.string(`Use at least ${PASSWORD_MIN} characters.`),
+	v.minLength(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`),
+	v.maxBytes(PASSWORD_MAX_BYTES, `Use a shorter password (at most ${PASSWORD_MAX_BYTES} bytes).`)
+);
+
+/** A 6-digit verification or reset code. */
+const code = (message: string) =>
+	v.pipe(v.string(message), v.trim(), v.regex(VERIFICATION_CODE_PATTERN, message));
 
 /** An integer from a query string (`"20"`) or a JSON number. */
 const queryInt = (min: number, max: number, message: string) =>
@@ -54,6 +102,44 @@ export const PageQuerySchema = v.object({
 			v.maxLength(CURSOR_MAX, 'This page link is not valid.')
 		)
 	)
+});
+
+/* ------------------------------------------------------------------ authentication */
+
+export const RegisterSchema = form({
+	name: v.pipe(
+		v.string(`Enter your name (at least ${NAME_MIN} characters).`),
+		v.trim(),
+		v.minLength(NAME_MIN, `Enter your name (at least ${NAME_MIN} characters).`),
+		v.maxLength(NAME_MAX, `Keep your name under ${NAME_MAX} characters.`)
+	),
+	email: kaistEmail,
+	password: newPassword
+});
+
+export const VerifyEmailSchema = form({
+	email: kaistEmail,
+	code: code('The code has 6 digits.')
+});
+
+/** `resendVerification` and `requestPasswordReset`. */
+export const EmailSchema = form({ email: kaistEmail });
+
+/** Any address and any stored password: a wrong one is INVALID_CREDENTIALS, not VALIDATION. */
+export const LoginSchema = form({
+	email: v.pipe(email, v.maxLength(EMAIL_MAX, INCORRECT_CREDENTIALS)),
+	password: v.pipe(
+		v.string('Enter your password.'),
+		v.nonEmpty('Enter your password.'),
+		// bcrypt cannot have stored a longer one; reject before hashing.
+		v.maxBytes(PASSWORD_MAX_BYTES, INCORRECT_CREDENTIALS)
+	)
+});
+
+export const ResetPasswordSchema = form({
+	email: kaistEmail,
+	code: code('Enter the 6-digit code.'),
+	password: newPassword
 });
 
 /* ------------------------------------------------------------------ issues to fieldErrors */
@@ -92,6 +178,11 @@ export function toFieldErrors(
 /* ------------------------------------------------------------------ inferred wire types */
 
 export type PageQuery = v.InferOutput<typeof PageQuerySchema>;
+export type RegisterBody = v.InferOutput<typeof RegisterSchema>;
+export type VerifyEmailBody = v.InferOutput<typeof VerifyEmailSchema>;
+export type EmailBody = v.InferOutput<typeof EmailSchema>;
+export type LoginBody = v.InferOutput<typeof LoginSchema>;
+export type ResetPasswordBody = v.InferOutput<typeof ResetPasswordSchema>;
 
 const optionalText = (max: number, message: string) =>
 	v.nullish(

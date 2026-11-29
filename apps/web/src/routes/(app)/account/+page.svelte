@@ -38,6 +38,10 @@
 			</dl>
 		</div>
 		<a href={resolve('/(app)/me/activity')} class="market-profile-link w-fit">My activity</a>
+		<a
+			href={resolve('/(app)/users/[userId]', { userId: session.user.id })}
+			class="market-profile-link w-fit">Public profile</a
+		>
 		{#if failure}<FormAlert>{failure}</FormAlert>{/if}
 		<Button
 			onclick={() => void signOut()}

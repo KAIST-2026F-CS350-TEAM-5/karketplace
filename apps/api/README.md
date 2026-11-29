@@ -10,10 +10,21 @@ sessions, password reset, `GET /api/v1/me`); the other feature modules are added
 ## Run
 
 The API needs PostgreSQL, Valkey and an S3-compatible store reachable at the addresses in `.env`.
-This repository has no compose stack for them yet (a later issue adds one), so start them yourself,
-for example as containers on their default ports.
+The repository's compose stack provides them (see "Run the stack" in the root README). From the
+repository root, with the stack's own `.env` (`cp .env.example .env` there), start only those three
+and publish them on the localhost ports `.env.example` here expects (5432, 6379, 9000):
 
-1. `cp .env.example .env` and change the addresses if your services differ.
+```sh
+docker compose -f compose.yaml -f compose.dev.yaml up -d postgres valkey rustfs
+# or: podman-compose -f compose.yaml -f compose.dev.yaml up -d postgres valkey rustfs
+```
+
+`compose.dev.yaml` only adds those port mappings; the data stays in the stack's named volumes. To
+try the API without Node.js and pnpm, run the whole stack instead: it builds this package's
+production image (`Dockerfile`), applies the migrations and answers on
+`http://localhost:3001/api/v1`, the same port `pnpm api:dev` uses, so run one or the other.
+
+1. `cp .env.example .env` (in `apps/api`) and change the addresses if your services differ.
 2. `pnpm --filter @karketplace/api db:deploy` creates the tables.
 3. `pnpm api:dev` (from the repository root) builds the contracts, then watches them and runs the
    API with reload on `http://localhost:3001/api/v1`. Without watching:
@@ -33,8 +44,10 @@ web app; it does not start the API.
 
 Sign-up needs a `.kaist.ac.kr` address and a password of 8 characters to 72 bytes. With
 `EMAIL_SENDER=log` the verification and reset codes are read from the API log, where the whole
-email is printed (`LOG [Email] To: …`); they are never in a response. From a shell (curl sends no
-`Origin`, which the origin check lets through; a browser page must be on an `APP_ORIGIN`):
+email is printed (`LOG [Email] To: …`); they are never in a response. In the compose stack that
+log is `docker compose logs api` (or `podman-compose logs api`). From a shell, against
+`pnpm api:dev` or the stack (curl sends no `Origin`, which the origin check lets through; a browser
+page must be on an `APP_ORIGIN`):
 
 ```sh
 api=http://localhost:3001/api/v1
@@ -62,11 +75,13 @@ curl -i -b cookies.txt -X POST $api/auth/logout
 - Sign-in, sign-up, resend and reset are rate limited per client address (sign-in and sign-up
   also per email) in Valkey; over the limit they answer RATE_LIMITED with `Retry-After`, except a
   reset request, which still answers 204 and sends nothing. Behind a reverse proxy set
-  `TRUST_PROXY=true`, or every client counts as the proxy.
+  `TRUST_PROXY=true`, or every client counts as the proxy. The compose stack publishes the API
+  directly and keeps it `false`.
 - Administrators: after `pnpm --filter @karketplace/api build`, run
-  `pnpm --filter @karketplace/api admin:grant kim@kaist.ac.kr`. Only a verified account can be
-  granted the role, and nothing in the HTTP API can grant it. The role is read from the database
-  on every request, so an open session becomes an administrator at once.
+  `pnpm --filter @karketplace/api admin:grant kim@kaist.ac.kr`; in the compose stack, whose image
+  has the build, `docker compose exec api npm run admin:grant -- kim@kaist.ac.kr`. Only a verified
+  account can be granted the role, and nothing in the HTTP API can grant it. The role is read from
+  the database on every request, so an open session becomes an administrator at once.
 
 **Sessions.** Signing in sets the `access_token` cookie: HttpOnly, SameSite=Lax, 30 days, Path
 `PUBLIC_BASE_PATH` or `/`, and `Secure` when `COOKIE_SECURE=true` (keep it `false` only for plain

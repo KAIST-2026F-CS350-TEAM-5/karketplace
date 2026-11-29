@@ -5,7 +5,8 @@ import { PrismaClient } from '../../generated/prisma/client.js';
 
 /**
  * The Prisma client (driver adapter `pg`). Feature code never injects it directly: repositories
- * extend `PrismaRepository` and use `this.db`, which joins the ambient transaction.
+ * extend `PrismaRepository` and use `this.db`, which joins the ambient transaction. The health
+ * probe, which is not a feature module, injects it to run `SELECT 1`.
  */
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {

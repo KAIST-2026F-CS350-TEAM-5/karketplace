@@ -4,10 +4,12 @@
 	"version": "0.0.0",
 	"type": "module",
 	"scripts": {
+		"start:dev": "prisma generate && nest start --watch --env-file .env",
 		"build": "prisma generate && nest build",
+		"start": "node --env-file-if-exists=.env dist/main.js",
 		"check": "prisma generate && tsc -p tsconfig.json --noEmit",
-		"test": "vitest run",
-		"test:watch": "vitest",
+		"test": "prisma generate && vitest run",
+		"test:watch": "prisma generate && vitest",
 		"db:generate": "prisma generate",
 		"db:migrate": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate dev",
 		"db:deploy": "node --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy"

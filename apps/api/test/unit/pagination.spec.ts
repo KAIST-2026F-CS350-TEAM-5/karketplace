@@ -10,66 +10,28 @@ import {
 	toPage,
 	type SortKey
 } from '../../src/common/persistence/pagination.js';
-
-/* ---------- a tiny stand-in for the database: evaluates the Prisma shapes the helpers build */
+import { MemoryTable, type Where } from './support/memory-table.js';
 
 type Row = { id: string; createdAt: Date; price: number | null };
-type Where = Record<string, unknown>;
-type OrderBy = ReturnType<typeof keysetOrderBy>;
 
-const isDate = (value: unknown): value is Date => value instanceof Date;
-const plain = (value: unknown) => (isDate(value) ? value.getTime() : value);
-
-function matches(row: Row, where: Where): boolean {
-	return Object.entries(where).every(([key, condition]) => {
-		if (key === 'AND') return (condition as Where[]).every((part) => matches(row, part));
-		if (key === 'OR') return (condition as Where[]).some((part) => matches(row, part));
-		const value = plain(row[key as keyof Row]);
-		if (condition === null) return value === null;
-		if (typeof condition === 'object' && !isDate(condition)) {
-			const { gt, lt } = condition as { gt?: unknown; lt?: unknown };
-			if (value === null) return false; // SQL: NULL > x is not true
-			if (gt !== undefined) return (value as number) > (plain(gt) as number);
-			return (value as number) < (plain(lt) as number);
-		}
-		return value === plain(condition);
-	});
-}
-
-function sorted(rows: readonly Row[], orderBy: OrderBy): Row[] {
-	return [...rows].sort((a, b) => {
-		for (const entry of orderBy) {
-			const [field, spec] = Object.entries(entry)[0]!;
-			const direction = typeof spec === 'string' ? spec : spec.sort;
-			const x = plain(a[field as keyof Row]) as number | string | null;
-			const y = plain(b[field as keyof Row]) as number | string | null;
-			if (x === y) continue;
-			if (x === null) return 1; // only `nulls: 'last'` keys hold nulls here
-			if (y === null) return -1;
-			return (x < y ? -1 : 1) * (direction === 'asc' ? 1 : -1);
-		}
-		return 0;
-	});
-}
-
-function findMany(rows: readonly Row[], args: { where: Where; orderBy: OrderBy; take: number }) {
-	return sorted(
-		rows.filter((row) => matches(row, args.where)),
-		args.orderBy
-	).slice(0, args.take);
-}
-
-/** Follow `nextCursor` from the first page to the last, as a client would. */
-function walk(rows: readonly Row[], order: readonly SortKey[], limit: number, scope?: string) {
+/** Follow `nextCursor` from the first page to the last, as a client would, over the rows. */
+async function walk(
+	rows: readonly Row[],
+	order: readonly SortKey[],
+	limit: number,
+	scope?: string
+) {
+	const table = new MemoryTable<Row>(() => ({}));
+	table.rows = [...rows];
 	const pages: string[][] = [];
 	let cursor: string | undefined;
 	do {
 		const after = decodeCursor(cursor, order, scope);
-		const fetched = findMany(rows, {
+		const fetched = (await table.findMany({
 			where: keysetWhere(order, after) as Where,
 			orderBy: keysetOrderBy(order),
 			take: limit + 1
-		});
+		})) as Row[];
 		const page = toPage(fetched, limit, order, scope);
 		pages.push(page.items.map((row) => row.id));
 		cursor = page.nextCursor ?? undefined;
@@ -96,13 +58,13 @@ const NEWEST = [
 ] as const satisfies SortKey[];
 
 const PRICE_ASC = [
-	{ field: 'price', direction: 'asc', type: 'number', nulls: 'last' },
+	{ field: 'price', direction: 'asc', type: 'int', nulls: 'last' },
 	{ field: 'createdAt', direction: 'desc', type: 'date' },
 	{ field: 'id', direction: 'asc' }
 ] as const satisfies SortKey[];
 
 const PRICE_DESC = [
-	{ field: 'price', direction: 'desc', type: 'number', nulls: 'last' },
+	{ field: 'price', direction: 'desc', type: 'int', nulls: 'last' },
 	{ field: 'createdAt', direction: 'desc', type: 'date' },
 	{ field: 'id', direction: 'asc' }
 ] as const satisfies SortKey[];
@@ -117,12 +79,15 @@ function rejection(run: () => unknown): AppError {
 }
 
 describe('NFR-PERF-01: lists are read page by page with a cursor', () => {
-	it.each([1, 2, 3, 6, 7, 20])('newest first: every row exactly once (page size %i)', (limit) => {
-		expect(walk(ROWS, NEWEST, limit).flat()).toEqual(['b', 'c', 'e', 'a', 'f', 'd', 'g']);
-	});
+	it.each([1, 2, 3, 6, 7, 20])(
+		'newest first: every row exactly once (page size %i)',
+		async (limit) => {
+			expect((await walk(ROWS, NEWEST, limit)).flat()).toEqual(['b', 'c', 'e', 'a', 'f', 'd', 'g']);
+		}
+	);
 
-	it('cuts the pages at the page size', () => {
-		expect(walk(ROWS, NEWEST, 3)).toEqual([['b', 'c', 'e'], ['a', 'f', 'd'], ['g']]);
+	it('cuts the pages at the page size', async () => {
+		expect(await walk(ROWS, NEWEST, 3)).toEqual([['b', 'c', 'e'], ['a', 'f', 'd'], ['g']]);
 	});
 
 	it('answers an empty list with one empty page and no cursor', () => {
@@ -229,8 +194,8 @@ describe('FR-DISC-04: sorting by price keeps listings without a price at the end
 		expect(keysetOrderBy(PRICE_DESC)[0]).toEqual({ price: { sort: 'desc', nulls: 'last' } });
 	});
 
-	it.each([1, 2, 3, 7])('price ascending: every row exactly once (page size %i)', (limit) => {
-		expect(walk(ROWS, PRICE_ASC, limit, 'priceAsc').flat()).toEqual([
+	it.each([1, 2, 3, 7])('price ascending: every row exactly once (page size %i)', async (limit) => {
+		expect((await walk(ROWS, PRICE_ASC, limit, 'priceAsc')).flat()).toEqual([
 			'e',
 			'c',
 			'd',
@@ -241,17 +206,20 @@ describe('FR-DISC-04: sorting by price keeps listings without a price at the end
 		]);
 	});
 
-	it.each([1, 2, 3, 7])('price descending: every row exactly once (page size %i)', (limit) => {
-		expect(walk(ROWS, PRICE_DESC, limit, 'priceDesc').flat()).toEqual([
-			'a',
-			'c',
-			'd',
-			'g',
-			'e',
-			'b',
-			'f'
-		]);
-	});
+	it.each([1, 2, 3, 7])(
+		'price descending: every row exactly once (page size %i)',
+		async (limit) => {
+			expect((await walk(ROWS, PRICE_DESC, limit, 'priceDesc')).flat()).toEqual([
+				'a',
+				'c',
+				'd',
+				'g',
+				'e',
+				'b',
+				'f'
+			]);
+		}
+	);
 
 	it('refuses a cursor written for another sort', () => {
 		const cursor = toPage(ROWS, 1, PRICE_ASC, 'priceAsc').nextCursor!;
@@ -325,6 +293,71 @@ describe('NFR-QUAL-03: a malformed page link is a VALIDATION error', () => {
 			expect(error).toBeInstanceOf(AppError);
 			expect(error.code).toBe('VALIDATION');
 			expect(error.message).toBe('This page link is not valid.');
+		});
+	});
+
+	// Cursor values go into the query as they are: a value the column's PostgreSQL type would
+	// refuse must stop here as VALIDATION instead of failing in the database.
+	describe('values the column could not hold', () => {
+		const ID = '0b9c3c1e-8a7e-4d5f-9a62-3f1f6f0b2c11';
+		const after = (key: SortKey) => [key, { field: 'id', direction: 'asc', type: 'uuid' }] as const;
+		const BY_PRICE = after({ field: 'price', direction: 'asc', type: 'int' });
+		const BY_TIME = after({ field: 'createdAt', direction: 'desc', type: 'date' });
+		const BY_TITLE = after({ field: 'title', direction: 'asc' });
+		const BY_SCORE = after({ field: 'score', direction: 'desc', type: 'number' });
+		const refusal = (value: unknown, order: readonly SortKey[]) =>
+			rejection(() => decodeCursor(encodeCursor([value as string, ID]), order));
+
+		it('takes every whole number of a PostgreSQL integer column', () => {
+			for (const price of [-2_147_483_648, -1, 0, 9_999_999, 2_147_483_647])
+				expect(decodeCursor(encodeCursor([price, ID]), BY_PRICE)).toEqual([price, ID]);
+		});
+
+		it.each([
+			['a fraction', 1.5],
+			['just above the integer range', 2_147_483_648],
+			['far above it', 3e9],
+			['below it', -2_147_483_649],
+			['a numeral as text', '12']
+		])('refuses an integer key holding %s', (_case, value) => {
+			expect(refusal(value, BY_PRICE)).toMatchObject({
+				code: 'VALIDATION',
+				message: 'This page link is not valid.'
+			});
+		});
+
+		it('takes the times a cursor is written with, from year 1 to 9999', () => {
+			for (const time of [
+				'0001-01-01T00:00:00.000Z',
+				'2026-11-13T10:00:00.000Z',
+				'9999-12-31T23:59:59.999Z'
+			])
+				expect(decodeCursor(encodeCursor([time, ID]), BY_TIME)).toEqual([new Date(time), ID]);
+		});
+
+		it.each([
+			['a year before 1', '-010000-01-01T00:00:00.000Z'],
+			['year 0', '0000-01-01T00:00:00.000Z'],
+			['a year after 9999', '+010000-01-01T00:00:00.000Z'],
+			['a day that does not exist', '2026-02-30T00:00:00.000Z'],
+			['another way of writing the time', '2026-11-13T10:00:00Z'],
+			['a time zone offset', '2026-11-13T19:00:00.000+09:00'],
+			['a date without a time', '2026-11-13']
+		])('refuses a time key holding %s', (_case, value) => {
+			expect(refusal(value, BY_TIME)).toMatchObject({
+				code: 'VALIDATION',
+				message: 'This page link is not valid.'
+			});
+		});
+
+		it('refuses a text key holding a NUL character, which PostgreSQL text cannot hold', () => {
+			expect(decodeCursor(encodeCursor(['Desk lamp', ID]), BY_TITLE)).toEqual(['Desk lamp', ID]);
+			expect(refusal('Desk\u0000lamp', BY_TITLE).code).toBe('VALIDATION');
+		});
+
+		it('takes any finite number for a number key, and nothing else', () => {
+			expect(decodeCursor(encodeCursor([-0.25, ID]), BY_SCORE)).toEqual([-0.25, ID]);
+			expect(refusal('0.25', BY_SCORE).code).toBe('VALIDATION');
 		});
 	});
 });

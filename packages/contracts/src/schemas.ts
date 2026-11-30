@@ -12,6 +12,10 @@
  */
 import * as v from 'valibot';
 import {
+	CATEGORIES,
+	CONDITIONS,
+	EXCHANGE_TYPES,
+	LISTING_SORTS,
 	REPORT_REASONS,
 	REPORT_STATUSES,
 	REPORT_TARGET_TYPES,
@@ -20,7 +24,13 @@ import {
 import {
 	CURSOR_MAX,
 	EMAIL_MAX,
+	IMAGE_ALT_MAX,
 	KAIST_EMAIL_PATTERN,
+	LISTING_DESCRIPTION_MAX,
+	LISTING_TITLE_MAX,
+	MAX_LISTING_IMAGES,
+	MAX_PRICE_KRW,
+	MIN_LISTING_IMAGES,
 	MODERATION_NOTE_MAX,
 	NAME_MAX,
 	NAME_MIN,
@@ -36,6 +46,7 @@ import {
 	REVIEW_COMMENT_MAX,
 	REVIEW_RATING_MAX,
 	REVIEW_RATING_MIN,
+	SEARCH_QUERY_MAX,
 	VERIFICATION_CODE_PATTERN
 } from './limits.ts';
 
@@ -82,6 +93,19 @@ const newPassword = v.pipe(
 const code = (message: string) =>
 	v.pipe(v.string(message), v.trim(), v.regex(VERIFICATION_CODE_PATTERN, message));
 
+/** Opaque id in a body. Path ids are strings in the URL; the API answers NOT_FOUND for bad ones. */
+const ID_MAX = 100;
+const id = (message: string) =>
+	v.pipe(v.string(message), v.trim(), v.nonEmpty(message), v.maxLength(ID_MAX, message));
+
+/** Required text: trimmed, not empty, at most `max` characters. */
+const requiredText = (max: number, required: string, tooLong: string) =>
+	v.pipe(v.string(required), v.trim(), v.nonEmpty(required), v.maxLength(max, tooLong));
+
+/** Text PostgreSQL can store and compare: it refuses U+0000 (NUL) in any text value. */
+const storable = (message: string) =>
+	v.check((value: string) => !value.includes('\u0000'), message);
+
 /** An integer from a query string (`"20"`) or a JSON number. */
 const queryInt = (min: number, max: number, message: string) =>
 	v.pipe(
@@ -112,6 +136,31 @@ export const PageQuerySchema = v.object({
 			v.maxLength(CURSOR_MAX, 'This page link is not valid.')
 		)
 	)
+});
+
+/** A search keyword: trimmed; blank means no keyword. */
+const optionalQueryText = v.optional(
+	v.pipe(
+		v.string('Enter search words.'),
+		v.trim(),
+		v.maxLength(SEARCH_QUERY_MAX, `Keep the search under ${SEARCH_QUERY_MAX} characters.`),
+		storable('The search words contain a character that cannot be searched.'),
+		v.transform((value) => (value === '' ? undefined : value))
+	)
+);
+
+const SEARCH_PRICE = 'Enter a price in won (whole number).';
+
+/** `GET /listings` (searchListings): the fields of `ListingSearch` plus a page size. */
+export const ListingSearchQuerySchema = v.object({
+	...PageQuerySchema.entries,
+	q: optionalQueryText,
+	category: v.optional(v.picklist(CATEGORIES, 'Choose a valid category.')),
+	condition: v.optional(v.picklist(CONDITIONS, 'Choose a valid condition.')),
+	exchangeType: v.optional(v.picklist(EXCHANGE_TYPES, 'Choose Sale or Giveaway.')),
+	minPrice: v.optional(queryInt(0, MAX_PRICE_KRW, SEARCH_PRICE)),
+	maxPrice: v.optional(queryInt(0, MAX_PRICE_KRW, SEARCH_PRICE)),
+	sort: v.optional(v.picklist(LISTING_SORTS, 'Choose a valid sort order.'), 'newest')
 });
 
 export const ReportListQuerySchema = v.object({
@@ -157,6 +206,87 @@ export const ResetPasswordSchema = form({
 	password: newPassword
 });
 
+/* ------------------------------------------------------------------ listings */
+
+const UNSAVABLE = 'This text contains a character that cannot be saved.';
+
+const ListingImageRefSchema = form({
+	id: id('One or more photos have not finished uploading.'),
+	alt: v.optional(
+		v.pipe(
+			v.string('Describe the photo in words.'),
+			v.trim(),
+			v.maxLength(IMAGE_ALT_MAX, `Keep photo descriptions under ${IMAGE_ALT_MAX} characters.`),
+			storable(UNSAVABLE)
+		),
+		''
+	)
+});
+
+const PRICE_MESSAGE = 'Enter a price in won (whole number above 0).';
+
+/**
+ * `createListing` and `updateListing` body (`ListingInput`). Price is required for SALE and forced
+ * to `null` for GIVEAWAY. Images: 1 to 7, in display order, no id twice.
+ */
+export const ListingSchema = v.pipe(
+	form({
+		title: v.pipe(
+			requiredText(
+				LISTING_TITLE_MAX,
+				'Add a title.',
+				`Keep the title under ${LISTING_TITLE_MAX} characters.`
+			),
+			storable(UNSAVABLE)
+		),
+		category: v.picklist(CATEGORIES, 'Choose a category.'),
+		description: v.pipe(
+			requiredText(
+				LISTING_DESCRIPTION_MAX,
+				'Describe the item.',
+				`Keep the description under ${LISTING_DESCRIPTION_MAX} characters.`
+			),
+			storable(UNSAVABLE)
+		),
+		condition: v.picklist(CONDITIONS, 'Choose a condition.'),
+		exchangeType: v.picklist(EXCHANGE_TYPES, 'Choose Sale or Giveaway.'),
+		price: v.nullish(v.number(PRICE_MESSAGE), null),
+		images: v.pipe(
+			v.array(ListingImageRefSchema, 'Add at least one photo.'),
+			v.minLength(MIN_LISTING_IMAGES, 'Add at least one photo.'),
+			v.maxLength(MAX_LISTING_IMAGES, `Use at most ${MAX_LISTING_IMAGES} photos.`),
+			// Ids are UUIDs, the same in either letter case.
+			v.check(
+				(images) => new Set(images.map((image) => image.id.toLowerCase())).size === images.length,
+				'Each photo can be used only once.'
+			)
+		)
+	}),
+	v.forward(
+		v.partialCheck(
+			[['exchangeType'], ['price']],
+			(input) =>
+				input.exchangeType !== 'SALE' ||
+				(input.price !== null && Number.isInteger(input.price) && input.price > 0),
+			PRICE_MESSAGE
+		),
+		['price']
+	),
+	v.forward(
+		v.partialCheck(
+			[['exchangeType'], ['price']],
+			(input) =>
+				input.exchangeType !== 'SALE' || input.price === null || input.price <= MAX_PRICE_KRW,
+			'That price is too high.'
+		),
+		['price']
+	),
+	v.transform((input) => ({
+		...input,
+		price: input.exchangeType === 'SALE' ? input.price : null
+	}))
+);
+
 /* ------------------------------------------------------------------ issues to fieldErrors */
 
 /** The parts of a Valibot issue or a Standard Schema issue that `toFieldErrors` reads. */
@@ -193,11 +323,13 @@ export function toFieldErrors(
 /* ------------------------------------------------------------------ inferred wire types */
 
 export type PageQuery = v.InferOutput<typeof PageQuerySchema>;
+export type ListingSearchQuery = v.InferOutput<typeof ListingSearchQuerySchema>;
 export type RegisterBody = v.InferOutput<typeof RegisterSchema>;
 export type VerifyEmailBody = v.InferOutput<typeof VerifyEmailSchema>;
 export type EmailBody = v.InferOutput<typeof EmailSchema>;
 export type LoginBody = v.InferOutput<typeof LoginSchema>;
 export type ResetPasswordBody = v.InferOutput<typeof ResetPasswordSchema>;
+export type ListingBody = v.InferOutput<typeof ListingSchema>;
 
 const optionalText = (max: number, message: string) =>
 	v.nullish(
@@ -239,9 +371,6 @@ export const ReviewSchema = v.object({
 	),
 	comment: optionalText(REVIEW_COMMENT_MAX, 'The comment is too long.')
 });
-
-const requiredText = (max: number, required: string, tooLong: string) =>
-	v.pipe(v.string(required), v.trim(), v.nonEmpty(required), v.maxLength(max, tooLong));
 
 export const ReportSchema = v.pipe(
 	v.object({

@@ -31,9 +31,9 @@ ENV CHECKPOINT_DISABLE=1 \
 
 # ---- build: install, compile contracts + API, then a pruned production deploy into /out ----
 FROM base AS build
-# The API has no native addons yet; one without a prebuilt binary would need python3, make and
-# g++ here. The pnpm image ships a standalone pnpm executable; it runs on this base (same Debian
-# release).
+# sharp, the API's native addon, installs a prebuilt binary (libvips included) for this base, so
+# nothing is compiled here; an addon without one would need python3, make and g++. The pnpm image
+# ships a standalone pnpm executable; it runs on this base (same Debian release).
 COPY --from=pnpm /opt/pnpm /opt/pnpm
 RUN ln -s /opt/pnpm/pnpm /usr/local/bin/pnpm
 ENV CI=true

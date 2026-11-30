@@ -30,6 +30,7 @@ import type {
 	AppNotification,
 	CurrentUser,
 	Id,
+	Listing,
 	MyActivity,
 	PublicProfile,
 	Report,
@@ -39,9 +40,13 @@ import type {
 } from './domain.ts';
 import type { ServerErrorCode } from './errors.ts';
 import { API_PREFIX, type ErrorBody } from './http.ts';
+import { IMAGE_UPLOAD_FIELD } from './limits.ts';
+import type { UploadedImage } from './listing.ts';
 import {
 	EmailSchema,
 	LiftRestrictionSchema,
+	ListingSchema,
+	ListingSearchQuerySchema,
 	LoginSchema,
 	PageQuerySchema,
 	ProposalSchema,
@@ -341,6 +346,197 @@ export const routes = {
 		status: 200,
 		response: 'data',
 		errors: ['UNAUTHENTICATED']
+	}),
+
+	/* =============================================================== listings */
+
+	/**
+	 * searchListings(query) → Listing[] (paged).
+	 * - Only AVAILABLE and RESERVED listings (completed and removed ones are never shown, BR-05).
+	 * - `q`: case-insensitive substring of the title or of the description.
+	 * - `category`, `condition`, `exchangeType`: exact match.
+	 * - `minPrice` / `maxPrice`: inclusive; a GIVEAWAY counts as price 0.
+	 * - `sort`: `newest` (createdAt desc, default), `priceAsc`, `priceDesc` (GIVEAWAY = 0); ties
+	 *   broken by id ascending so the cursor order is stable. A cursor is valid only with the sort
+	 *   it was issued for.
+	 * - A bad query or cursor answers VALIDATION with the first issue's message and no field errors.
+	 */
+	searchListings: route<Listing>()({
+		method: 'GET',
+		path: '/listings',
+		auth: 'user',
+		status: 200,
+		response: 'page',
+		query: ListingSearchQuerySchema,
+		validation: { message: 'Check the search filters.', fieldErrors: false },
+		errors: ['VALIDATION']
+	}),
+
+	/**
+	 * getListing(id) → Listing, with `ETag`.
+	 * - Missing → NOT_FOUND "This listing does not exist."
+	 * - REMOVED and the actor is neither the owner nor an administrator → NOT_FOUND "This listing
+	 *   was removed and is no longer available." COMPLETED listings stay readable.
+	 */
+	getListing: route<Listing>()({
+		method: 'GET',
+		path: '/listings/:id',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		etag: true,
+		errors: ['NOT_FOUND']
+	}),
+
+	/**
+	 * uploadImage(file) → UploadedImage `{ id, url }`; `url` is `/api/v1/images/{id}`.
+	 * - While 8 uploads are in progress on the server, another is refused before its body is read
+	 *   → RATE_LIMITED "Too many photos are being uploaded right now. Try again in 5 seconds." with
+	 *   `retryAfter: 5` and a `Retry-After` header.
+	 * - multipart/form-data, one file in field `file`. No file → VALIDATION "Choose a photo to
+	 *   upload."
+	 * - Larger than 10 MB → VALIDATION "{file name}: the file is larger than 10 MB." The file is
+	 *   read before the guard below, so this answer comes first.
+	 * - Guard POST_CONTENT.
+	 * - Not a JPEG, PNG or WebP image → VALIDATION "{file name}: use a JPEG, PNG or WebP image."
+	 * - Declared as one of those but not decodable → VALIDATION "{file name}: this file could not
+	 *   be read as an image." (all three: message only, no field errors).
+	 * - Re-encoded to WebP, long side ≤ 2048 px, metadata stripped, stored in the private bucket.
+	 *   The upload is visible only to its uploader until a listing of theirs uses it.
+	 * - STORAGE_FULL if object storage refuses the write.
+	 */
+	uploadImage: route<UploadedImage>()({
+		method: 'POST',
+		path: '/uploads/images',
+		auth: 'user',
+		status: 201,
+		response: 'data',
+		multipart: IMAGE_UPLOAD_FIELD,
+		errors: ['RATE_LIMITED', 'VALIDATION', 'RESTRICTED', 'STORAGE_FULL']
+	}),
+
+	/**
+	 * Image bytes for `ListingImage.url` / `UploadedImage.url` (not a gateway method; `<img>` loads
+	 * it with the session cookie). The stored type (`image/webp`), `Cache-Control: private,
+	 * max-age=300`, `X-Content-Type-Options: nosniff`.
+	 * - Missing → NOT_FOUND "This photo does not exist." An upload no listing uses is visible only
+	 *   to its uploader. An image of a REMOVED listing is visible only to its owner and
+	 *   administrators.
+	 */
+	getImage: route<ArrayBuffer>()({
+		method: 'GET',
+		path: '/images/:id',
+		auth: 'user',
+		status: 200,
+		response: 'binary',
+		errors: ['NOT_FOUND']
+	}),
+
+	/**
+	 * createListing(input) → Listing (AVAILABLE, version 1, `completedExternally: false`), with
+	 * `ETag`.
+	 * - Guard POST_CONTENT.
+	 * - Schema: see `ListingSchema` (title ≤ 80, description ≤ 2000, price whole won 1–10,000,000
+	 *   for SALE and forced to null for GIVEAWAY, 1–7 images).
+	 * - Every image id must be an upload of this actor that no listing uses; otherwise VALIDATION
+	 *   fieldErrors `{ images: "One or more photos have not finished uploading." }` and nothing is
+	 *   stored.
+	 * - Image `alt` defaults to the title when blank; `position` is the array index.
+	 * - VALIDATION summary: "Some details are missing or invalid. The listing was not published."
+	 */
+	createListing: route<Listing>()({
+		method: 'POST',
+		path: '/listings',
+		auth: 'user',
+		status: 201,
+		response: 'data',
+		etag: true,
+		body: ListingSchema,
+		validation: {
+			message: 'Some details are missing or invalid. The listing was not published.',
+			fieldErrors: true
+		},
+		errors: ['VALIDATION', 'RESTRICTED']
+	}),
+
+	/**
+	 * updateListing(id, input, version) → Listing (version + 1), with `ETag`.
+	 * - Sends the whole `ListingInput` (PATCH replaces every editable field) and
+	 *   `If-Match: "<version the form loaded>"`.
+	 * - Missing → NOT_FOUND "This listing does not exist."; REMOVED and not the actor's →
+	 *   NOT_FOUND "This listing was removed and is no longer available."
+	 * - Not the owner → FORBIDDEN "Only the owner can edit this listing."
+	 * - Guard POST_CONTENT.
+	 * - COMPLETED or REMOVED → CONFLICT "A completed listing can no longer be edited." / "A removed
+	 *   listing can no longer be edited." (AVAILABLE and RESERVED can be edited.)
+	 * - `If-Match` missing or not the current version → CONFLICT "This listing changed since you
+	 *   opened it. Your edits are kept; review the latest version and save again."
+	 * - Images may keep ids already on this listing and add new uploads of the actor; anything else
+	 *   → VALIDATION `{ images: "One or more photos have not finished uploading." }` and nothing
+	 *   changes. Images left out are detached and can never be attached again.
+	 */
+	updateListing: route<Listing>()({
+		method: 'PATCH',
+		path: '/listings/:id',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		ifMatch: true,
+		etag: true,
+		body: ListingSchema,
+		validation: {
+			message: 'Some details are missing or invalid. The listing was not published.',
+			fieldErrors: true
+		},
+		errors: ['VALIDATION', 'NOT_FOUND', 'FORBIDDEN', 'RESTRICTED', 'CONFLICT']
+	}),
+
+	/**
+	 * removeListing(id) → Listing (REMOVED, version + 1). Logical delete; no `If-Match`.
+	 * - Missing → NOT_FOUND "This listing does not exist."; REMOVED and not the actor's →
+	 *   NOT_FOUND "This listing was removed and is no longer available."
+	 * - Not the owner → FORBIDDEN "Only the owner can remove this listing."
+	 * - Already REMOVED → CONFLICT "This listing is already removed."
+	 * - Changed by another request while this one ran → CONFLICT "This listing changed in the
+	 *   meantime. Reload it and try again."
+	 * - No restriction guard: an owner under any restriction may still take a listing down.
+	 * - Open exchanges of the listing (PROPOSED and AGREED transactions) are canceled with the
+	 *   reason "The listing was removed by its owner."
+	 */
+	removeListing: route<Listing>()({
+		method: 'DELETE',
+		path: '/listings/:id',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		etag: true,
+		errors: ['NOT_FOUND', 'FORBIDDEN', 'CONFLICT']
+	}),
+
+	/**
+	 * completeListingExternally(id) → Listing (COMPLETED, `completedExternally: true`, version + 1).
+	 * External Completion: no transaction and no review right.
+	 * - Missing → NOT_FOUND "This listing does not exist."; REMOVED and not the actor's →
+	 *   NOT_FOUND "This listing was removed and is no longer available."
+	 * - Not the owner → FORBIDDEN "Only the owner can close this listing."
+	 * - RESERVED, or an AGREED exchange exists → CONFLICT "This listing is reserved. Complete or
+	 *   cancel the exchange instead."
+	 * - Any other non-AVAILABLE status → CONFLICT "Only available listings can be marked completed."
+	 * - Changed by another request while this one ran → CONFLICT "This listing changed in the
+	 *   meantime. Reload it and try again."
+	 * - No restriction guard: like removal, it only takes the listing off the market, so an owner
+	 *   under any restriction may still do it.
+	 * - Open (PROPOSED) exchanges of the listing are canceled with the reason "The owner marked the
+	 *   item as exchanged elsewhere."
+	 */
+	completeListingExternally: route<Listing>()({
+		method: 'POST',
+		path: '/listings/:id/complete-external',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		etag: true,
+		errors: ['NOT_FOUND', 'FORBIDDEN', 'CONFLICT']
 	}),
 
 	proposeExchange: route<TransactionDetail>()({

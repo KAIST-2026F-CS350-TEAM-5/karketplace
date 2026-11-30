@@ -18,6 +18,12 @@
  * Handlers of `page` routes return the `Page<T>`; the interceptor sends it as
  * `{ data: items, page: { nextCursor } }`.
  *
+ * A cursor comes back from the client, and its values go into the query as they are, so each key
+ * declares a `type` matching its column. `decodeCursor` refuses, with VALIDATION, any value that
+ * column could not hold, before a query is built: `uuid` for `@db.Uuid` columns (every model id),
+ * `int` for `Int` columns, `date` for `DateTime` columns, `number` for `Float` columns, and the
+ * default `string` for text.
+ *
  * Two options for lists with several orders over nullable columns:
  * - `nulls: 'last'` on a key: the column may be null and nulls come after every value in either
  *   direction; the cursor carries `null` for them.
@@ -38,11 +44,15 @@ export interface SortKey {
 	readonly field: string;
 	readonly direction: 'asc' | 'desc';
 	/**
-	 * How the value round-trips through the cursor, and what a cursor must hold for it. Default
-	 * `string`. Use `uuid` for `@db.Uuid` columns (every model id), so a malformed id in a cursor
-	 * is a VALIDATION error before any query is built.
+	 * How the value round-trips through the cursor, and what a cursor must hold for it:
+	 * - `string` (default): text without U+0000, which PostgreSQL text cannot hold;
+	 * - `uuid`: a UUID, for `@db.Uuid` columns (every model id);
+	 * - `int`: a whole number within PostgreSQL `integer` (-2147483648 to 2147483647);
+	 * - `number`: any finite number, for `Float` columns;
+	 * - `date`: the time exactly as the cursor writes it (`2026-11-13T10:00:00.000Z`), years 0001
+	 *   to 9999.
 	 */
-	readonly type?: 'string' | 'uuid' | 'number' | 'date';
+	readonly type?: 'string' | 'uuid' | 'int' | 'number' | 'date';
 	/** The column is nullable; nulls sort after all values whatever the direction. */
 	readonly nulls?: 'last';
 }
@@ -53,6 +63,13 @@ const BAD_CURSOR = 'This page link is not valid.';
 
 /** A UUID as PostgreSQL writes it (Prisma passes it through unchanged). */
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+
+/** PostgreSQL `integer`. */
+const INT_MIN = -2_147_483_648;
+const INT_MAX = 2_147_483_647;
+
+/** `Date.prototype.toISOString` for years 0001 to 9999 (it writes `+010000-…` beyond them). */
+const ISO_TIME = /^(?!0000)\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 
 export function encodeCursor(values: readonly KeyValue[]): string {
 	const plain = values.map((value) => (value instanceof Date ? value.toISOString() : value));
@@ -86,19 +103,26 @@ export function decodeCursor(
 		const value: unknown = values[index];
 		if (value === null && key.nulls) return null;
 		switch (key.type ?? 'string') {
+			case 'int':
+				if (!Number.isInteger(value) || (value as number) < INT_MIN || (value as number) > INT_MAX)
+					throw validation(BAD_CURSOR);
+				return value as number;
 			case 'number':
 				if (typeof value !== 'number' || !Number.isFinite(value)) throw validation(BAD_CURSOR);
 				return value;
 			case 'date': {
-				const date = typeof value === 'string' ? new Date(value) : null;
-				if (!date || Number.isNaN(date.getTime())) throw validation(BAD_CURSOR);
+				// Written back exactly as read, so the string is a real day and time.
+				if (typeof value !== 'string' || !ISO_TIME.test(value)) throw validation(BAD_CURSOR);
+				const date = new Date(value);
+				if (Number.isNaN(date.getTime()) || date.toISOString() !== value)
+					throw validation(BAD_CURSOR);
 				return date;
 			}
 			case 'uuid':
 				if (typeof value !== 'string' || !UUID.test(value)) throw validation(BAD_CURSOR);
 				return value;
 			default:
-				if (typeof value !== 'string') throw validation(BAD_CURSOR);
+				if (typeof value !== 'string' || value.includes('\u0000')) throw validation(BAD_CURSOR);
 				return value;
 		}
 	});

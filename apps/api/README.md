@@ -4,8 +4,9 @@ The Karketplace server: NestJS 12 (ESM) with Prisma 7 on PostgreSQL, Valkey and 
 object storage (RustFS). REST lives under `/api/v1` and the WebSocket endpoint is `/ws`; the wire
 contract is `@karketplace/contracts` (`packages/contracts`): routes, schemas, envelopes, error codes
 and socket events. The API currently has its request pipeline, the domain event bus, the ports to
-the external services, `GET /api/v1/health` and accounts (registration with email verification,
-sessions, password reset, `GET /api/v1/me`); the other feature modules are added one at a time.
+the external services, `GET /api/v1/health`, accounts (registration with email verification,
+sessions, password reset, `GET /api/v1/me`) and listings with their photos (upload, publish, edit,
+remove, External Completion, search); the other feature modules are added one at a time.
 
 ## Run
 
@@ -97,6 +98,87 @@ warning in the log, so a signed-out token stays refused and a password reset sti
 session. The `/auth/*` routes, which all use Valkey (rate limits, codes, the blacklist), answer an
 error meanwhile.
 
+## Listings and photos
+
+A listing is published the way the web editor does it: each photo is uploaded on its own, then
+the listing names the uploads in display order. With the cookie jar from above:
+
+```sh
+curl -i -b cookies.txt -F file=@lamp.jpg $api/uploads/images
+# 201 {"data":{"id":"<photo id>","url":"/api/v1/images/<photo id>"}}
+curl -i -b cookies.txt -X POST $api/listings -H "$json" -d '{"title":"Desk lamp",
+  "category":"ELECTRONICS","description":"Bright and adjustable.","condition":"USED",
+  "exchangeType":"SALE","price":12000,"images":[{"id":"<photo id>","alt":""}]}'
+# 201 with ETag: "1"
+curl -i -b cookies.txt "$api/listings?q=lamp&maxPrice=20000&sort=priceAsc"
+curl -i -b cookies.txt -X PATCH $api/listings/<listing id> -H "$json" -H 'If-Match: "1"' -d '…'
+curl -b cookies.txt -o lamp.webp $api/images/<photo id>
+```
+
+- **Uploads.** `POST /uploads/images` takes `multipart/form-data` with one file in the field
+  `file`, at most 10 MB. The file is read into memory and refused as soon as it passes the limit,
+  with the file name in the message. The bytes decide, not the declared type: JPEG, PNG and WebP
+  are accepted, anything else (or more than 50 million pixels) is refused. sharp re-encodes every
+  photo to WebP with the EXIF orientation applied, the long side scaled down to 2048 px and no
+  metadata kept (no EXIF, location or XMP), and stores it in the `S3_BUCKET` bucket under
+  `images/<uuid>.webp`, with a `ListingImage` row owned by the uploader. A refused upload stores
+  nothing; when the store refuses the write the answer is STORAGE_FULL, and when the row cannot
+  be written the object is deleted again. The compose stack's proxy accepts bodies up to 12 MB on
+  `/api/*` and answers a larger one with its own empty 413.
+- **Uploads at once.** Each upload in progress holds its file in memory while sharp decodes it,
+  so one API process takes at most 8 at a time (`images/upload-slots.ts`, measured against the
+  1 GiB memory limit of `deploy/k3s/api.yaml`). Another is refused before its body is read, with
+  RATE_LIMITED, `Retry-After: 5` and "Too many photos are being uploaded right now. Try again in
+  5 seconds." An upload frees its place when it is stored, refused or fails, or when its
+  connection closes before the whole file arrived; once the file has arrived, the place stays
+  taken until the photo has been processed, even if the browser has gone.
+- **Reading a photo.** `GET /images/:id` sends the stored bytes to a signed-in student (the
+  browser sends the session cookie with `<img>`): `image/webp`, `Cache-Control: private,
+  max-age=300`, `X-Content-Type-Options: nosniff`. An upload no listing uses is shown only to its
+  uploader and a photo of a REMOVED listing only to the listing's owner and administrators;
+  anyone else gets NOT_FOUND.
+- **Photos of a listing.** A listing has 1 to 7 photos (`images: [{ id, alt }]` in display order;
+  a blank `alt` becomes the title). Each is an upload of the author that no listing uses or, on an
+  edit, one already on this listing; anything else answers VALIDATION `{ images: … }` and the
+  create or edit is rolled back as a whole. A photo an edit leaves out is detached and can never
+  be attached again. Unused and detached uploads stay in the bucket: nothing deletes them yet
+  (SDD 5.3.3 has a scheduled job delete them after 24 hours; the jobs are not part of the API yet).
+- **Versions.** A listing's `version` starts at 1 and grows with every change, status changes
+  included; single-listing answers also send it as `ETag: "<version>"`. `PATCH /listings/:id`
+  sends the whole `ListingInput` with `If-Match: "<version it loaded>"`: a missing or older
+  version answers CONFLICT and changes nothing, so of two edits made from the same version only
+  the first is saved. Removing and External Completion take no `If-Match`; one that another
+  change gets to first while it runs answers CONFLICT "This listing changed in the meantime.
+  Reload it and try again." and changes nothing.
+- **Status.** `listings/listing.policy.ts` holds SDD 5.5.1 as a table. The owner edits an
+  AVAILABLE or RESERVED listing, removes any listing that is not REMOVED yet (`DELETE`, a logical
+  delete) and marks an AVAILABLE one completed outside Karketplace
+  (`POST /listings/:id/complete-external`, `completedExternally: true`). Anyone else gets
+  FORBIDDEN, or NOT_FOUND for a REMOVED listing, which only its owner and administrators can
+  read. The other moves of SDD 5.5.1 (reserving, releasing and completing through an exchange,
+  and an administrator's removal) are `ListingStateService.reserve` / `release` / `complete` /
+  `removeByAdmin`; no HTTP route calls them yet. The owner's removals and External Completions
+  are audited (`listing.removed`, `listing.completedExternally`), and so is `removeByAdmin`
+  (`listing.removedByAdmin`); `reserve`, `release` and `complete` write no audit entry. Every
+  change publishes `listing.changed`, and a status change `listing.statusChanged` too.
+- **Search.** `GET /listings` lists AVAILABLE and RESERVED listings only. `q` matches the title
+  or the description (case-insensitive; `%` and `_` are literal), `category`, `condition` and
+  `exchangeType` match exactly, `minPrice` and `maxPrice` are inclusive with a giveaway at 0, and
+  `sort` is `newest` (the default), `priceAsc` or `priceDesc`, ties by id. A page holds `limit`
+  listings (20 by default, at most 100); `page.nextCursor` continues the same search and is
+  refused (VALIDATION) under another sort or when altered.
+- **Restrictions.** POST_CONTENT (or ALL) blocks uploading, publishing and editing with
+  RESTRICTED. Removing a listing and External Completion stay allowed under any restriction,
+  ALL included: both only take a listing off the market. An upload over the size limit is
+  refused before the restriction is checked.
+- **Lifecycle hooks.** What a removal or an External Completion means for records other modules
+  keep about the listing (in SDD 5.5.1, cancelling its open exchanges) goes through the port
+  `ListingLifecycleHooks` (`listings/listing-lifecycle.hooks.ts`), so the listings module never
+  imports those modules. A module that keeps such records implements it and binds it once with
+  `ListingLifecycle.bind` in its `onModuleInit`. No module does yet, so
+  `NoopListingLifecycleHooks` answers (nothing to cancel, nothing agreed). The hooks run inside
+  the listing's transaction, so a hook that throws rolls the change back.
+
 ## Scripts
 
 Run them with `pnpm --filter @karketplace/api <script>`, or `pnpm test:api` from the root.
@@ -146,9 +228,11 @@ Prisma 7 does not read `.env` itself; the `db:*` scripts pass it with
 - `src/modules/<feature>`: one directory per feature. Now `health` (the probe, not a feature; see
   Layering); `users` (accounts, the restriction policy and its cache, `GET /me`, the `admin:grant`
   command in `cli/`); `auth` (registration, verification codes, sessions, password hashing and
-  reset, rate limits, the global `AuthGuard` and the `/ws` handshake check); and `realtime`, which
-  so far holds only the `/ws` handshake adapter. No socket gateway exists yet, so `/ws` answers
-  404 to every upgrade.
+  reset, rate limits, the global `AuthGuard` and the `/ws` handshake check); `images` (uploads and
+  how many run at once, re-encoding with sharp, attaching photos to listings, `GET /images/:id`);
+  `listings` (create, edit, search, the status table and `ListingStateService`, the lifecycle
+  hooks); and `realtime`, which so far holds only the `/ws` handshake adapter. No socket gateway
+  exists yet, so `/ws` answers 404 to every upgrade.
 
 ## Layering (every feature module)
 
@@ -233,9 +317,18 @@ probe logic itself, with no service, repository or store port in between.
 11. **Tests.** Unit tests live in `test/unit` and use no services. Fake the ports;
     `test/unit/support/http-app.ts` starts the real HTTP pipeline on a random port for controller
     tests, `test/unit/support/fake-valkey.ts` stands in for the Valkey client, and
-    `test/unit/support/accounts.ts` wires the users and auth services over in-memory fakes. Keep
-    one Nest app open at a time in a test file: nestjs-cls holds its plugin state in a
-    process-wide singleton, so closing one app breaks another that is still running.
+    `test/unit/support/accounts.ts` wires the users and auth services over in-memory fakes
+    (`MemoryUsers` replaces the repository port). The images and listings tests keep their real
+    Prisma adapters instead, so their queries are tested too: `test/unit/support/listings.ts`
+    wires those services over `MemoryDatabase`, a stand-in for `PrismaService` whose tables are
+    `MemoryTable`s (`test/unit/support/memory-table.ts`). A `MemoryTable` answers the query
+    shapes those adapters send (filters, LIKE with escapes, ordering with nulls, keyset pages,
+    `select`/`include`, conditional `updateMany`) and throws on any shape it does not know; a
+    `$transaction` that throws restores its tables. What PostgreSQL itself decides (column types
+    and ranges, constraints and foreign keys, collations, row locks and isolation) is not
+    modelled, so unit tests cannot show it. Keep one Nest app open at a time in a test file:
+    nestjs-cls holds its plugin state in a process-wide singleton, so closing one app breaks
+    another that is still running.
 
 ## Database
 

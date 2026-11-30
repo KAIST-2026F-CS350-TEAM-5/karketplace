@@ -69,4 +69,17 @@ export class AuditLogService extends PrismaRepository {
 			}
 		});
 	}
+
+	/** Whether an entry with this action and target was recorded (indexed by target). */
+	async hasEntry(entry: {
+		action: AuditAction;
+		targetType: AuditTargetType;
+		targetId: string;
+	}): Promise<boolean> {
+		const found = await this.db.auditLog.findFirst({
+			where: { action: entry.action, targetType: entry.targetType, targetId: entry.targetId },
+			select: { id: true }
+		});
+		return found !== null;
+	}
 }

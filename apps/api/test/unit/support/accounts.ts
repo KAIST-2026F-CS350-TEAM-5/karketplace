@@ -210,14 +210,18 @@ export class PlainHasher extends PasswordHasher {
 	}
 }
 
-/** Stands in for `PrismaService` under `@Transactional()`; only the audit log writes to it. */
+/** Stands in for `PrismaService` under `@Transactional()`; only the audit log uses it. */
 export class FakeDatabase {
 	readonly audit: Record<string, unknown>[] = [];
 	readonly auditLog = {
 		create: async ({ data }: { data: Record<string, unknown> }) => {
 			this.audit.push(data);
 			return data;
-		}
+		},
+		findFirst: async ({ where }: { where: Record<string, unknown> }) =>
+			this.audit.find((entry) =>
+				Object.entries(where).every(([field, value]) => entry[field] === value)
+			) ?? null
 	};
 
 	async $transaction<T>(fn: (tx: unknown) => Promise<T>): Promise<T> {

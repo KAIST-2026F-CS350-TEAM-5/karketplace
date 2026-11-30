@@ -205,6 +205,19 @@ describe('SDD 5.7.1: during a Valkey outage sessions are checked against Postgre
 		warn.mockRestore();
 	});
 
+	it('keeps a signed-out session refused, from the sign-out entry in the audit log', async () => {
+		const signedOut = await sessions.login(email, password, IP);
+		const other = await sessions.login(email, password, IP);
+		await sessions.logout((await sessions.authenticate(signedOut.token))!);
+		const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+		accounts.valkey.down = true;
+
+		expect(await sessions.authenticate(signedOut.token)).toBeNull();
+		// Its sign-in entry carries the same token id; only a sign-out entry revokes.
+		expect((await sessions.authenticate(other.token))?.principal.id).toBe(kim.id);
+		warn.mockRestore();
+	});
+
 	it('still ends every session on a password reset', async () => {
 		const { token } = await sessions.login(email, password, IP);
 		const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);

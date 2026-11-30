@@ -2,6 +2,7 @@ import { Controller, Get, Logger, Post } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { routes, SESSION_COOKIE } from '@karketplace/contracts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AuditLogService } from '../../src/common/audit/audit-log.service.js';
 import {
 	AdminOnly,
 	CurrentUser,
@@ -66,7 +67,12 @@ let restricted: UserRecord;
 beforeAll(async () => {
 	api = await startTestApp({
 		controllers: [MeController, ProbeController, LoweredController],
-		providers: [...accountProviders(fakes), { provide: APP_GUARD, useClass: AuthGuard }]
+		providers: [
+			...accountProviders(fakes),
+			// No database behind this app; none of these sessions was signed out.
+			{ provide: AuditLogService, useValue: { hasEntry: async () => false } },
+			{ provide: APP_GUARD, useClass: AuthGuard }
+		]
 	});
 	student = fakes.users.add({ email: 'kim@kaist.ac.kr', displayName: 'Kim Student' });
 	admin = fakes.users.add({ email: 'admin@kaist.ac.kr', role: 'ADMIN' });

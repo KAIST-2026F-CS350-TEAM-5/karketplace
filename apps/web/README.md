@@ -32,6 +32,20 @@ pnpm start
 The Node server defaults to port 3000. `HOST`, `PORT` and `ORIGIN` can be set in the environment
 when a deployment needs them. For a local Vite preview instead, run `pnpm preview` after building.
 
+## Browser compatibility
+
+Run the SRS 2.4 browser checks with Google Chrome and Microsoft Edge installed. Install
+Playwright's Firefox and build the web workspace before running the suite.
+
+```sh
+pnpm --filter @karketplace/web exec playwright install firefox
+pnpm --filter @karketplace/web... build
+pnpm --filter @karketplace/web test:browsers
+```
+
+The tagged journeys use API fixtures for registration, photo publishing, request search,
+chat, notifications, reporting and exchange completion.
+
 ## Local authentication
 
 With a local NestJS API and its supporting services running, set the API's `APP_ORIGIN` to the

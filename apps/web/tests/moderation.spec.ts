@@ -69,7 +69,7 @@ const profile: PublicProfile = {
 };
 const reportPath = '/admin/reports/report-1';
 
-test('FR-MOD-01/02/07: submit reports and keep the queue administrator-only', async ({
+test('FR-MOD-01/02/07: submit reports and keep the queue administrator-only @compatibility', async ({
 	page,
 	context,
 	baseURL

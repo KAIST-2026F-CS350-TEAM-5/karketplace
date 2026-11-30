@@ -200,7 +200,7 @@ async function fillNewListing(page: Page, exchangeType: 'SALE' | 'GIVEAWAY') {
 	await page.getByLabel('Description', { exact: true }).fill('A bright lamp for studying.');
 }
 
-test('FR-LIST-01/02/04/08: the sale editor validates inputs and publishes ordered photos once', async ({
+test('FR-LIST-01/02/04/08: the sale editor validates inputs and publishes ordered photos once @compatibility', async ({
 	page,
 	context,
 	baseURL

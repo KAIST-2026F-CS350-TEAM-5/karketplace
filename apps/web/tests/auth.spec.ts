@@ -170,7 +170,7 @@ test('responsive sign-in keeps labelled controls and the return path on a narrow
 	await expect(page).toHaveURL(/\/account\?view=mobile$/);
 });
 
-test('FR-AUTH-01–05/09: registration validates and focuses errors, then verification unlocks login', async ({
+test('FR-AUTH-01–05/09: registration validates and focuses errors, then verification unlocks login @compatibility', async ({
 	page,
 	context
 }) => {

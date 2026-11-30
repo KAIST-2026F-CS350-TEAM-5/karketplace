@@ -127,6 +127,9 @@ test('FR-MSG-01–06: read, retry, live delivery, reconnect and thread closure',
 
 	const composer = page.getByRole('textbox', { name: 'Message' });
 	const send = page.getByRole('button', { name: 'Send message' });
+	await expect(composer).toHaveAccessibleDescription(
+		'Keep passwords, verification codes and private contact details out of chat.'
+	);
 	await send.click();
 	await expect(composer).toBeFocused();
 	expect(sends).toHaveLength(0);
@@ -300,10 +303,16 @@ test('FR-EX-01: propose in Korea time and keep the input after a validation erro
 	const fixture = await mockExchange(page, baseURL);
 	await page.setViewportSize({ width: 402, height: 844 });
 	await page.goto(path);
+	await expect(
+		page.getByText('Any payment and the item handover take place outside Karketplace.')
+	).toBeVisible();
 	await page.getByRole('button', { name: 'Propose a meetup' }).click();
 	const dialog = page.getByRole('dialog');
 	const time = dialog.getByLabel('Date and time (KST)');
 	const place = dialog.getByLabel('Meeting place');
+	await expect(place).toHaveAccessibleDescription(
+		'Choose a public campus spot and leave out room numbers and private addresses.'
+	);
 	const send = dialog.getByRole('button', { name: 'Send proposal' });
 	await send.click();
 	await expect(dialog.getByText('Choose a date and time.')).toBeVisible();
@@ -355,6 +364,9 @@ test('FR-EX-02/03: accept, suggest a change and refresh transaction history', as
 	await dialog.getByRole('button', { name: 'Send proposal' }).click();
 	await expect(dialog).toHaveCount(0);
 	await exchange.getByRole('link', { name: 'View transaction details' }).click();
+	await expect(
+		page.getByText('Any payment and the item handover take place outside Karketplace.')
+	).toBeVisible();
 	const history = page.getByRole('region', { name: 'Arrangement history' });
 	await expect(history.getByText('Pending')).toBeVisible();
 	await expect(history.getByText('Student Center lobby')).toBeVisible();

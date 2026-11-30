@@ -111,7 +111,7 @@
 		>
 			<Dialog.Title class="text-lg font-semibold">{label}</Dialog.Title>
 			<Dialog.Description class="mt-1 text-sm text-muted-foreground">
-				Choose a public place on campus. Only the participants can see the meeting details.
+				Only the participants can see the meeting details.
 			</Dialog.Description>
 
 			<form onsubmit={submit} novalidate class="mt-5 space-y-4">
@@ -128,7 +128,12 @@
 						/>
 					{/snippet}
 				</FormField>
-				<FormField id={formId + '-place'} label="Meeting place" error={fields.location}>
+				<FormField
+					id={formId + '-place'}
+					label="Meeting place"
+					error={fields.location}
+					description="Choose a public campus spot and leave out room numbers and private addresses."
+				>
 					{#snippet children({ id, describedBy, invalid })}
 						<Input
 							{id}

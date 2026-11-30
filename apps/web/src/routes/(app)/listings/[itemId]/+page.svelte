@@ -4,6 +4,7 @@
 	import { parseListingSearch, withListingSearch } from '#lib/client/listing-search.ts';
 	import { createQuery } from '#lib/client/query.svelte.ts';
 	import DesignIcon from '#lib/components/app/design-icon.svelte';
+	import ExchangeGuidance from '#lib/components/app/exchange-guidance.svelte';
 	import { marketAge } from '#lib/components/app/market-age.ts';
 	import PageHeader from '#lib/components/app/page-header.svelte';
 	import PageSkeleton from '#lib/components/app/page-skeleton.svelte';
@@ -119,6 +120,7 @@
 					<ListingOwnerActions listing={item} {search} />
 				{/key}
 			{:else if item.status === 'AVAILABLE'}
+				<ExchangeGuidance />
 				{#key item.id}
 					<OpenListingConversation
 						listingId={item.id}

@@ -71,7 +71,7 @@
 				id="request-response-message"
 				label="Message"
 				error={invalid}
-				description="Only you and {requesterName} can read your conversation."
+				description="Only you and {requesterName} can read your conversation. Keep passwords and private contact details out of the message."
 			>
 				{#snippet children({ id, describedBy, invalid: hasError })}
 					<Textarea

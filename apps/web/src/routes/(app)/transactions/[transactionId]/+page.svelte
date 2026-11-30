@@ -5,6 +5,7 @@
 	import { createQuery } from '#lib/client/query.svelte.ts';
 	import { withSearchParams } from '#lib/client/search-params.ts';
 	import ConfirmAction from '#lib/components/app/confirm-action.svelte';
+	import ExchangeGuidance from '#lib/components/app/exchange-guidance.svelte';
 	import PageHeader from '#lib/components/app/page-header.svelte';
 	import StatePanel from '#lib/components/app/state-panel.svelte';
 	import TransactionReviews from '#lib/components/reviews/transaction-reviews.svelte';
@@ -128,6 +129,7 @@
 		</PageHeader>
 
 		<div class="market-surface space-y-5 p-4 sm:p-6">
+			{#if details.status === 'PROPOSED' || details.status === 'AGREED'}<ExchangeGuidance />{/if}
 			{#if details.agreed}
 				<section aria-labelledby="meetup-title" class="space-y-2 rounded-xl bg-secondary p-4">
 					<h2 id="meetup-title" class="text-sm font-semibold">Agreed time and place</h2>

@@ -146,28 +146,36 @@
 			novalidate
 			onsubmit={submit}
 			aria-busy={send.pending}
-			class="market-composer flex flex-wrap items-end gap-2 p-3"
+			class="market-composer space-y-2 p-3"
 		>
 			{#if send.error}<FormAlert>{send.error.message}</FormAlert>{/if}
-			<FormField id="message-body" label="Message" error={invalid} hideLabel class="min-w-0 flex-1">
+			<FormField
+				id="message-body"
+				label="Message"
+				error={invalid}
+				description="Keep passwords, verification codes and private contact details out of chat."
+				hideLabel
+			>
 				{#snippet children({ id, describedBy, invalid: hasError })}
-					<Textarea
-						{id}
-						name="body"
-						placeholder="Type message…"
-						class="min-h-11 rounded-[1.375rem] bg-muted"
-						bind:value={body}
-						maxlength={MESSAGE_MAX}
-						required
-						readonly={send.pending}
-						aria-describedby={describedBy}
-						aria-invalid={hasError}
-					/>
+					<div class="flex items-end gap-2">
+						<Textarea
+							{id}
+							name="body"
+							placeholder="Type message…"
+							class="min-h-11 min-w-0 flex-1 rounded-[1.375rem] bg-muted"
+							bind:value={body}
+							maxlength={MESSAGE_MAX}
+							required
+							readonly={send.pending}
+							aria-describedby={describedBy}
+							aria-invalid={hasError}
+						/>
+						<Button type="submit" class="h-11 rounded-full" disabled={send.pending}
+							>{send.pending ? 'Sending…' : 'Send message'}</Button
+						>
+					</div>
 				{/snippet}
 			</FormField>
-			<Button type="submit" class="h-11 rounded-full" disabled={send.pending}
-				>{send.pending ? 'Sending…' : 'Send message'}</Button
-			>
 		</form>
 	{/if}
 </div>

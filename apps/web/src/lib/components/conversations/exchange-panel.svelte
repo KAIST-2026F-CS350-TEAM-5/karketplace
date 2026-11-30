@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import type { ConversationDetail, GatewayError, ProposalInput } from '@karketplace/contracts';
 	import { createAction } from '#lib/client/action.svelte.ts';
+	import ExchangeGuidance from '#lib/components/app/exchange-guidance.svelte';
 	import FormAlert from '#lib/components/app/form-alert.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
@@ -117,6 +118,7 @@
 	{/if}
 
 	{#if reply.error}<FormAlert>{reply.error.message}</FormAlert>{/if}
+	{#if canOffer || active}<ExchangeGuidance />{/if}
 
 	<div class="flex flex-wrap items-center gap-2">
 		<ProposalDialog

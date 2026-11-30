@@ -20,7 +20,10 @@ import {
 	type PageEnvelope,
 	type ProposalInput,
 	type RegisterInput,
+	type ReportInput,
+	type ReportStatus,
 	type ResetPasswordInput,
+	type RestrictionInput,
 	type Result,
 	type ReviewInput,
 	type RouteData,
@@ -398,6 +401,14 @@ export class HttpGateway implements KarketplaceGateway {
 		});
 	}
 
+	confirmTransactionCompletion(id: string) {
+		const route = routes.confirmTransactionCompletion;
+		return this.request<RouteResult<typeof route>>({
+			path: buildPath(route, { id }),
+			method: route.method
+		});
+	}
+
 	getMyActivity(signal: AbortSignal) {
 		const route = routes.getMyActivity;
 		return this.request<RouteResult<typeof route>>({ path: route.path, signal });
@@ -428,6 +439,85 @@ export class HttpGateway implements KarketplaceGateway {
 			path: buildPath(route, { id }),
 			query: { cursor },
 			signal
+		});
+	}
+
+	listNotifications(cursor: string | undefined, signal: AbortSignal) {
+		const route = routes.listNotifications;
+		return this.page<RouteData<typeof route>>({ path: route.path, query: { cursor }, signal });
+	}
+
+	markNotificationRead(id: string) {
+		const route = routes.markNotificationRead;
+		return this.empty({ path: buildPath(route, { id }), method: route.method });
+	}
+
+	markAllNotificationsRead() {
+		const route = routes.markAllNotificationsRead;
+		return this.empty({ path: route.path, method: route.method });
+	}
+
+	getUnreadCounts(signal: AbortSignal) {
+		const route = routes.getUnreadCounts;
+		return this.request<RouteResult<typeof route>>({ path: route.path, signal });
+	}
+
+	createReport(input: ReportInput) {
+		const route = routes.createReport;
+		return this.request<RouteResult<typeof route>>({
+			path: route.path,
+			method: route.method,
+			body: input
+		});
+	}
+
+	listReports(status: ReportStatus | undefined, cursor: string | undefined, signal: AbortSignal) {
+		const route = routes.listReports;
+		return this.page<RouteData<typeof route>>({
+			path: route.path,
+			query: { status, cursor },
+			signal
+		});
+	}
+
+	getReport(id: string, signal: AbortSignal) {
+		const route = routes.getReport;
+		return this.request<RouteResult<typeof route>>({ path: buildPath(route, { id }), signal });
+	}
+
+	moderateRemoveContent(id: string, note: string) {
+		const route = routes.moderateRemoveContent;
+		return this.request<RouteResult<typeof route>>({
+			path: buildPath(route, { id }),
+			method: route.method,
+			body: { note }
+		});
+	}
+
+	moderateRestrict(id: string, input: RestrictionInput) {
+		const route = routes.moderateRestrict;
+		return this.request<RouteResult<typeof route>>({
+			path: buildPath(route, { id }),
+			method: route.method,
+			body: input
+		});
+	}
+
+	moderateLiftRestriction(reportId: string, restrictionId: string, note: string) {
+		const route = routes.moderateLiftRestriction;
+		return this.request<RouteResult<typeof route>>({
+			path: buildPath(route, { reportId, restrictionId }),
+			method: route.method,
+			body: { note }
+		});
+	}
+
+	resolveReport(id: string, note: string) {
+		const route = routes.resolveReport;
+		return this.request<RouteResult<typeof route>>({
+			path: buildPath(route, { id }),
+			method: route.method,
+			body: { note }
 		});
 	}
 }

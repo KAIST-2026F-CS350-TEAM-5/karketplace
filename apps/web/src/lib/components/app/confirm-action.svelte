@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { AlertDialog } from 'bits-ui';
 	import FormAlert from '#lib/components/app/form-alert.svelte';
-	import { Button } from '#lib/components/ui/button/index.ts';
+	import { Button, type ButtonVariant } from '#lib/components/ui/button/index.ts';
 
 	let {
 		label,
 		title,
 		description,
 		confirmLabel,
+		confirmVariant = 'destructive',
 		pending,
 		error,
 		run,
@@ -17,6 +18,7 @@
 		title: string;
 		description: string;
 		confirmLabel: string;
+		confirmVariant?: ButtonVariant;
 		pending: boolean;
 		error?: string;
 		run: () => Promise<boolean>;
@@ -56,7 +58,7 @@
 						<Button {...props} variant="outline" disabled={pending}>Go back</Button>
 					{/snippet}
 				</AlertDialog.Cancel>
-				<Button variant="destructive" disabled={pending} onclick={confirm}>
+				<Button variant={confirmVariant} disabled={pending} onclick={confirm}>
 					{pending ? 'Saving…' : confirmLabel}
 				</Button>
 			</div>

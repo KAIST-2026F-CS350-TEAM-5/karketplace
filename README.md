@@ -44,6 +44,34 @@ describes the gateway, private query cache and action helpers. The public home w
 For local sign-up, sign-in and listing discovery, see the
 [local API setup](apps/web/README.md#local-authentication).
 
+## Run the stack
+
+[`compose.yaml`](compose.yaml) runs PostgreSQL, Valkey, S3-compatible storage (RustFS) and the API
+from its production image ([`apps/api/Dockerfile`](apps/api/Dockerfile)). It works with Docker
+Compose v2 and podman-compose:
+
+```sh
+cp .env.example .env
+docker compose up -d --build       # or: podman-compose up -d --build
+curl -i http://localhost:3001/api/v1/health
+```
+
+Once PostgreSQL is healthy, the one-shot `migrate` service applies the pending database migrations
+and exits; the API starts after it, when Valkey and RustFS are healthy too. Only the API is
+published, on `127.0.0.1:3001` (`KARKETPLACE_API_PORT` in `.env`); the other services are reachable
+only inside the compose network and keep their data in named volumes. To use the stack from the
+web app, set `KARKETPLACE_API_PROXY_TARGET=http://localhost:3001` in `apps/web/.env` and run
+`pnpm dev`: the stack's `APP_ORIGIN` defaults to the dev server's origin, `http://localhost:5173`.
+
+With `EMAIL_SENDER=log`, as in `.env.example`, the API prints every email to its log, including
+verification and password reset codes: `docker compose logs api` (or `podman-compose logs api`).
+The [API README](apps/api/README.md#accounts) walks through sign-up with curl. To make a verified
+account an administrator, run `docker compose exec api npm run admin:grant -- <email>` (or
+`podman-compose exec api npm run admin:grant -- <email>`).
+`docker compose down` stops the stack and keeps the data; `docker compose down -v` also deletes
+the volumes. To run the API on the host against the stack's services instead, see the
+[API README](apps/api/README.md#run).
+
 ## Documents
 
 | Document                                      | Location                          |

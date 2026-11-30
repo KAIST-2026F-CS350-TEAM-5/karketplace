@@ -3,6 +3,11 @@
 	"private": true,
 	"version": "0.0.0",
 	"type": "module",
+	"files": [
+		"dist",
+		"prisma",
+		"prisma.config.ts"
+	],
 	"scripts": {
 		"start:dev": "prisma generate && nest start --watch --env-file .env",
 		"build": "prisma generate && nest build",

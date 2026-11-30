@@ -1,0 +1,139 @@
+# Karketplace: PostgreSQL, Valkey, RustFS and the API on one machine.
+#   cp .env.example .env
+#   podman-compose up -d --build      (or: docker compose up -d --build)
+#   curl -i http://localhost:3001/api/v1/health
+# Only `api` publishes a host port, on 127.0.0.1 (KARKETPLACE_API_PORT, default 3001), for the web
+# dev server's proxy (apps/web, KARKETPLACE_API_PROXY_TARGET). Postgres, Valkey and RustFS are
+# reachable only inside the compose network; compose.dev.yaml publishes them on localhost for
+# `pnpm api:dev`. Works with Docker Compose v2 and podman-compose 1.6.
+#
+# Start order: postgres healthy -> migrate runs `prisma migrate deploy` and exits -> api starts
+# (once valkey and rustfs are healthy too). The API image is tagged
+# localhost/karketplace-api:${KARKETPLACE_TAG:-local}.
+#
+# Notes for podman-compose: it maps `service_completed_successfully` to "container stopped" and does
+# not check the exit code, so a failed migration does not hold the API back there. Check
+# `podman-compose logs migrate` if the API reports database errors. Podman also starts a container's
+# dependencies with it, so `migrate` runs a second time when `api` starts and finds nothing to apply.
+
+name: karketplace
+
+x-api-environment: &api-environment
+  NODE_ENV: production
+  PORT: '3001'
+  LOG_FORMAT: ${LOG_FORMAT:-text}
+  # Nothing in the stack sits in front of the API yet, so X-Forwarded-For is not trusted and the
+  # rate limits key on the connecting address.
+  TRUST_PROXY: 'false'
+  DATABASE_URL: postgresql://${POSTGRES_USER:-karketplace}:${POSTGRES_PASSWORD:-karketplace}@postgres:5432/${POSTGRES_DB:-karketplace}
+  VALKEY_URL: redis://valkey:6379
+  S3_ENDPOINT: http://rustfs:9000
+  S3_REGION: us-east-1
+  S3_BUCKET: ${S3_BUCKET:-karketplace-images}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-karketplace}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:-karketplace-secret}
+  JWE_SECRET: ${JWE_SECRET:?set JWE_SECRET in .env (see .env.example)}
+  APP_ORIGIN: ${APP_ORIGIN:-http://localhost:5173}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  EMAIL_SENDER: ${EMAIL_SENDER:-log}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  EMAIL_FROM: ${EMAIL_FROM:-Karketplace <no-reply@karketplace.local>}
+
+services:
+  postgres:
+    image: docker.io/library/postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-karketplace}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-karketplace}
+      POSTGRES_DB: ${POSTGRES_DB:-karketplace}
+    volumes:
+      # Postgres 18 images keep PGDATA under /var/lib/postgresql/18/docker; mount the parent.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  valkey:
+    image: docker.io/valkey/valkey:9.1.3-alpine
+    restart: unless-stopped
+    # AOF so verification codes, the token blacklist and the restriction cache survive a restart.
+    command: ['valkey-server', '--appendonly', 'yes']
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
+  rustfs:
+    image: docker.io/rustfs/rustfs:1.0.5
+    restart: unless-stopped
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ':9000'
+      RUSTFS_CONSOLE_ENABLE: 'false'
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-karketplace}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-karketplace-secret}
+      RUSTFS_OBS_LOG_DIRECTORY: ''
+      RUSTFS_OBS_LOGGER_LEVEL: warn
+      RUSTFS_CHECK_UPDATE: 'false'
+    volumes:
+      # The image owns /data as UID 10001; a fresh named volume inherits that.
+      - rustfs-data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:9000/health/ready']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  migrate:
+    # Runs the image that `api` builds (built once, never pulled).
+    image: localhost/karketplace-api:${KARKETPLACE_TAG:-local}
+    pull_policy: never
+    restart: 'no'
+    command: ['node', 'node_modules/prisma/build/index.js', 'migrate', 'deploy']
+    environment: *api-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: localhost/karketplace-api:${KARKETPLACE_TAG:-local}
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment: *api-environment
+    ports:
+      - '127.0.0.1:${KARKETPLACE_API_PORT:-3001}:3001'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+volumes:
+  postgres-data:
+  valkey-data:
+  rustfs-data:

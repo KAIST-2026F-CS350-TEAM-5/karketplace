@@ -1,0 +1,18 @@
+# Publishes the stack's PostgreSQL, Valkey and RustFS on localhost, on the ports apps/api/.env.example
+# expects, for running the API on the host with `pnpm api:dev`:
+#   podman-compose -f compose.yaml -f compose.dev.yaml up -d postgres valkey rustfs
+#   (or: docker compose -f compose.yaml -f compose.dev.yaml up -d postgres valkey rustfs)
+# The services and their named volumes are the ones compose.yaml defines.
+
+services:
+  postgres:
+    ports:
+      - '127.0.0.1:5432:5432'
+
+  valkey:
+    ports:
+      - '127.0.0.1:6379:6379'
+
+  rustfs:
+    ports:
+      - '127.0.0.1:9000:9000'

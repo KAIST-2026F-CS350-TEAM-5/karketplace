@@ -1,5 +1,5 @@
-# Build context is the repository root (apps/api/Dockerfile). Keep it to sources, manifests and the
-# lockfile; everything built is rebuilt inside the image.
+# Build context is the repository root for both images (apps/api/Dockerfile, apps/web/Dockerfile).
+# Keep it to sources, manifests and the lockfile; everything built is rebuilt inside the image.
 
 **/node_modules
 **/dist
@@ -17,6 +17,7 @@
 .github
 .claude
 docs
+deploy
 **/*.md
 compose*.yaml
 **/Dockerfile

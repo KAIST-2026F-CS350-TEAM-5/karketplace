@@ -46,22 +46,29 @@ For local sign-up, sign-in and listing discovery, see the
 
 ## Run the stack
 
-[`compose.yaml`](compose.yaml) runs PostgreSQL, Valkey, S3-compatible storage (RustFS) and the API
-from its production image ([`apps/api/Dockerfile`](apps/api/Dockerfile)). It works with Docker
-Compose v2 and podman-compose:
+[`compose.yaml`](compose.yaml) runs the whole system as it is deployed: PostgreSQL, Valkey,
+S3-compatible storage (RustFS), the API ([`apps/api/Dockerfile`](apps/api/Dockerfile)) and the
+web app ([`apps/web/Dockerfile`](apps/web/Dockerfile)) behind one reverse proxy (Caddy,
+[`deploy/proxy/Caddyfile`](deploy/proxy/Caddyfile)). It works with Docker Compose v2 and
+podman-compose:
 
 ```sh
 cp .env.example .env
 docker compose up -d --build       # or: podman-compose up -d --build
-curl -i http://localhost:3001/api/v1/health
 ```
 
-Once PostgreSQL is healthy, the one-shot `migrate` service applies the pending database migrations
-and exits; the API starts after it, when Valkey and RustFS are healthy too. Only the API is
-published, on `127.0.0.1:3001` (`KARKETPLACE_API_PORT` in `.env`); the other services are reachable
-only inside the compose network and keep their data in named volumes. To use the stack from the
-web app, set `KARKETPLACE_API_PROXY_TARGET=http://localhost:3001` in `apps/web/.env` and run
-`pnpm dev`: the stack's `APP_ORIGIN` defaults to the dev server's origin, `http://localhost:5173`.
+Then open <http://localhost:8080>. The proxy is the only published port, on `127.0.0.1`
+(`KARKETPLACE_HTTP_PORT` in `.env`; change `APP_ORIGIN` with it); the other services are reachable
+only inside the compose network and keep their data in named volumes. The proxy sends `/api/*` and
+`/ws` to the API and everything else to the web app, so the browser sees one origin and the
+session cookie and the origin check work as in production. Once PostgreSQL is healthy, the one-shot
+`migrate` service applies the pending database migrations and exits; the API starts after it, when
+Valkey and RustFS are healthy too, and the proxy opens once the API and the web app are healthy.
+`curl -i http://localhost:8080/api/v1/health` reports the API and its services.
+
+To work on the web app against the stack, set `KARKETPLACE_API_PROXY_TARGET=http://localhost:8080`
+in `apps/web/.env` and run `pnpm dev`: Vite forwards `/api/v1` and `/ws` through the proxy, and the
+API also accepts the dev server's origin, `http://localhost:5173` (`KARKETPLACE_DEV_ORIGIN`).
 
 With `EMAIL_SENDER=log`, as in `.env.example`, the API prints every email to its log, including
 verification and password reset codes: `docker compose logs api` (or `podman-compose logs api`).

@@ -98,28 +98,38 @@ jobs:
   images:
     name: Container images
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Validate the compose files
         run: |
           docker compose --env-file .env.example config --quiet
           docker compose --env-file .env.example -f compose.yaml -f compose.dev.yaml config --quiet
+      # Through the compose service, so the Caddy image is pinned in compose.yaml only.
+      - name: Validate the proxy configuration
+        run: >-
+          docker compose --env-file .env.example run --rm --no-deps -T
+          proxy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Build the API image
         run: docker build -f apps/api/Dockerfile -t localhost/karketplace-api:ci .
-      - name: Start the stack from the built image
+      - name: Build the web image
+        run: docker build -f apps/web/Dockerfile -t localhost/karketplace-web:ci .
+      - name: Start the stack from the built images
         env:
           KARKETPLACE_TAG: ci
         run: |
           cp .env.example .env
           docker compose up -d --no-build
-      - name: Wait until the API answers its health check
+      - name: Wait until the proxy serves the API and the web app
         run: |
           for attempt in $(seq 60); do
-            curl -fs -o /dev/null http://localhost:3001/api/v1/health && exit 0
+            if curl -fs -o /dev/null http://localhost:8080/api/v1/health; then
+              curl -fsS -o /dev/null http://localhost:8080/
+              exit 0
+            fi
             sleep 2
           done
-          echo 'The API did not answer 200 on /api/v1/health within 2 minutes.'
+          echo 'The API did not answer 200 on /api/v1/health through the proxy within 2 minutes.'
           exit 1
       - name: Show the stack after a failure
         if: failure()

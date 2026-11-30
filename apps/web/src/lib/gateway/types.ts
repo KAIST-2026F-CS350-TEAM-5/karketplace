@@ -87,6 +87,7 @@ export interface KarketplaceGateway {
 	replyToProposal(arrangementId: string, reply: ProposalReply): Promise<Result<TransactionDetail>>;
 	getTransaction(id: string, signal: AbortSignal): Promise<Result<TransactionDetail>>;
 	cancelTransaction(id: string): Promise<Result<TransactionDetail>>;
+	confirmTransactionCompletion(id: string): Promise<Result<TransactionDetail>>;
 	getMyActivity(signal: AbortSignal): Promise<Result<MyActivity>>;
 	createReview(transactionId: string, input: ReviewInput): Promise<Result<Review>>;
 	deleteReview(id: string): Promise<Result<null>>;

@@ -20,6 +20,9 @@
 
 	const gateway = useGateway();
 	const cancel = createAction(gateway, (id: string) => gateway.cancelTransaction(id));
+	const completion = createAction(gateway, (id: string) =>
+		gateway.confirmTransactionCompletion(id)
+	);
 	const id = $derived(page.params.transactionId ?? '');
 	const inbox = resolve('/(app)/conversations');
 	const transaction = createQuery(
@@ -27,6 +30,15 @@
 		() => ['transactions', id],
 		(signal) => gateway.getTransaction(id, signal)
 	);
+
+	async function confirmCompletion(transactionId: string) {
+		const result = await completion.submit(transactionId);
+		if (!result) return false;
+		if (!result.ok && (result.error.code === 'CONFLICT' || result.error.code === 'NETWORK')) {
+			await transaction.refetch();
+		}
+		return result.ok;
+	}
 </script>
 
 <svelte:head><title>Transaction · Karketplace</title></svelte:head>
@@ -34,8 +46,12 @@
 <div class="mx-auto max-w-3xl">
 	{#if transaction.current.status === 'ready' && gateway.session.status === 'authenticated'}
 		{@const details = transaction.current.data}
-		{@const other =
-			gateway.session.user.id === details.provider.id ? details.receiver : details.provider}
+		{@const isProvider = gateway.session.user.id === details.provider.id}
+		{@const other = isProvider ? details.receiver : details.provider}
+		{@const myConfirmedAt = isProvider ? details.providerConfirmedAt : details.receiverConfirmedAt}
+		{@const otherConfirmedAt = isProvider
+			? details.receiverConfirmedAt
+			: details.providerConfirmedAt}
 		<PageHeader
 			title={details.listing.title}
 			description={'Exchange with ' + other.displayName}
@@ -50,6 +66,17 @@
 				<Badge variant={details.status === 'AGREED' ? 'default' : 'outline'}>
 					{transactionStatus[details.status]}
 				</Badge>
+				{#if details.status === 'AGREED'}
+					{#if myConfirmedAt && !otherConfirmedAt}
+						<span role="status" class="text-sm text-muted-foreground">
+							You confirmed the handover. Waiting for {other.displayName}.
+						</span>
+					{:else if otherConfirmedAt && !myConfirmedAt}
+						<span role="status" class="text-sm text-muted-foreground">
+							{other.displayName} confirmed the handover.
+						</span>
+					{/if}
+				{/if}
 			{/snippet}
 			{#snippet actions()}
 				<Button
@@ -66,6 +93,21 @@
 				>
 					Transaction history
 				</Button>
+				{#if details.status === 'AGREED' && details.canConfirmCompletion === true && !myConfirmedAt}
+					{#key details.id}
+						<ConfirmAction
+							label="Confirm handover"
+							title="Confirm the handover?"
+							description="Confirm once you have handed over or received the item."
+							confirmLabel="Confirm completion"
+							confirmVariant="default"
+							pending={completion.pending || cancel.pending}
+							error={completion.error?.message}
+							reset={completion.reset}
+							run={() => confirmCompletion(details.id)}
+						/>
+					{/key}
+				{/if}
 				{#if details.status === 'PROPOSED' || details.status === 'AGREED'}
 					{#key details.id}
 						<ConfirmAction
@@ -75,7 +117,7 @@
 								? 'The reservation is released and the listing becomes available again.'
 								: 'The pending proposal will be closed.'}
 							confirmLabel="Confirm cancellation"
-							pending={cancel.pending}
+							pending={cancel.pending || completion.pending}
 							error={cancel.error?.message}
 							reset={cancel.reset}
 							run={async () => !!(await cancel.submit(details.id))?.ok}

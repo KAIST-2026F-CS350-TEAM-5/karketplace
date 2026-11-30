@@ -10,8 +10,19 @@ import type {
 	ResetPasswordInput,
 	VerifyEmailInput
 } from './auth.ts';
-import type { CurrentUser } from './domain.ts';
+import type { CurrentUser, Listing } from './domain.ts';
 import type { SERVER_EVENT_TYPES, ServerEventType } from './events.ts';
+import type { IMAGE_UPLOAD_FIELD } from './limits.ts';
+import type {
+	IMAGE_UPLOAD_PATH,
+	LISTINGS_PATH,
+	ListingInput,
+	ListingSearch,
+	UploadedImage,
+	externalCompletionPath,
+	imagePath,
+	listingPath
+} from './listing.ts';
 import {
 	routeUrl,
 	type Route,
@@ -66,6 +77,63 @@ export type AuthResponsesMatchGateway = [
 	Assert<Same<RouteData<Routes['requestPasswordReset']>, null>>,
 	Assert<Same<RouteData<Routes['resetPassword']>, null>>,
 	Assert<Same<RouteData<Routes['getMe']>, CurrentUser>>
+];
+
+/* ------------------------------------------------------------------ the web listing client */
+
+/** A route template with each `:param` replaced by the string a path helper puts there. */
+type PathOf<P extends string> = P extends `${infer Head}:${string}/${infer Rest}`
+	? `${Head}${string}/${PathOf<Rest>}`
+	: P extends `${infer Head}:${string}`
+		? `${Head}${string}`
+		: P;
+
+/**
+ * The paths, methods and upload field `listing.ts` and the web gateway use are those of the
+ * routes they call.
+ */
+export type ListingPathsAreRoutePaths = [
+	Assert<Same<typeof LISTINGS_PATH, Routes['searchListings']['path']>>,
+	Assert<Same<typeof LISTINGS_PATH, Routes['createListing']['path']>>,
+	Assert<Same<typeof IMAGE_UPLOAD_PATH, Routes['uploadImage']['path']>>,
+	Assert<Same<ReturnType<typeof listingPath>, PathOf<Routes['getListing']['path']>>>,
+	Assert<Same<ReturnType<typeof listingPath>, PathOf<Routes['updateListing']['path']>>>,
+	Assert<Same<ReturnType<typeof listingPath>, PathOf<Routes['removeListing']['path']>>>,
+	Assert<
+		Same<
+			ReturnType<typeof externalCompletionPath>,
+			PathOf<Routes['completeListingExternally']['path']>
+		>
+	>,
+	Assert<Same<ReturnType<typeof imagePath>, PathOf<Routes['getImage']['path']>>>,
+	Assert<Same<Routes['uploadImage']['multipart'], typeof IMAGE_UPLOAD_FIELD>>,
+	Assert<Same<Routes['searchListings']['method'], 'GET'>>,
+	Assert<Same<Routes['getListing']['method'], 'GET'>>,
+	Assert<Same<Routes['uploadImage']['method'], 'POST'>>,
+	Assert<Same<Routes['createListing']['method'], 'POST'>>,
+	Assert<Same<Routes['updateListing']['method'], 'PATCH'>>,
+	Assert<Same<Routes['updateListing']['ifMatch'], true>>,
+	Assert<Same<Routes['removeListing']['method'], 'DELETE'>>,
+	Assert<Same<Routes['completeListingExternally']['method'], 'POST'>>
+];
+
+/** The listing input and search the web gateway sends are accepted by the route schemas. */
+export type ListingRequestsAcceptGatewayInputs = [
+	Assert<Sendable<ListingInput, RouteBodyInput<Routes['createListing']>>>,
+	Assert<Sendable<ListingInput, RouteBodyInput<Routes['updateListing']>>>,
+	Assert<Sendable<ListingSearch, RouteQueryInput<Routes['searchListings']>>>
+];
+
+/** The data each listing route answers is what the web gateway reads from it. */
+export type ListingResponsesMatchGateway = [
+	Assert<Same<Routes['searchListings']['response'], 'page'>>,
+	Assert<Same<RouteData<Routes['searchListings']>, Listing>>,
+	Assert<Same<RouteData<Routes['getListing']>, Listing>>,
+	Assert<Same<RouteData<Routes['createListing']>, Listing>>,
+	Assert<Same<RouteData<Routes['updateListing']>, Listing>>,
+	Assert<Same<RouteData<Routes['removeListing']>, Listing>>,
+	Assert<Same<RouteData<Routes['completeListingExternally']>, Listing>>,
+	Assert<Same<RouteData<Routes['uploadImage']>, UploadedImage>>
 ];
 
 /* ------------------------------------------------------------------ routeUrl queries */

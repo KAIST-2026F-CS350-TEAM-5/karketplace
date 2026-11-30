@@ -24,7 +24,9 @@ A route entry names its method, path template, session requirement, success stat
 kind, request schemas and the error codes it may raise. Path parameters, the request body, the
 query and the response data are typed from that entry. See `routes.ts` for the registration,
 sign-in and session endpoints (their paths are the `AUTH_PATHS` the web client uses, checked in
-`checks.ts`) and the meeting proposal, arrangement response and transaction detail endpoints.
+`checks.ts`), the listing and photo endpoints (their paths, methods, upload field, inputs and
+responses are those of `listing.ts` and `domain.ts`, checked the same way) and the meeting
+proposal, arrangement response and transaction detail endpoints.
 
 Consumers import from `@karketplace/contracts`. TypeScript reads the source types; runtime
 imports use `dist`, built before the web app by the workspace's dependency order. `pnpm dev`

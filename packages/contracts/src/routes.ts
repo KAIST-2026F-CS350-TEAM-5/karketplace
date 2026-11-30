@@ -28,6 +28,7 @@
 import type * as v from 'valibot';
 import type {
 	AppNotification,
+	CurrentUser,
 	Id,
 	MyActivity,
 	PublicProfile,
@@ -39,15 +40,20 @@ import type {
 import type { ServerErrorCode } from './errors.ts';
 import { API_PREFIX, type ErrorBody } from './http.ts';
 import {
+	EmailSchema,
 	LiftRestrictionSchema,
+	LoginSchema,
 	PageQuerySchema,
 	ProposalSchema,
+	RegisterSchema,
 	RemoveContentSchema,
 	ReportListQuerySchema,
 	ReportSchema,
+	ResetPasswordSchema,
 	ResolveReportSchema,
 	RestrictionSchema,
 	ReviewSchema,
+	VerifyEmailSchema,
 	toFieldErrors,
 	type IssueLike
 } from './schemas.ts';
@@ -165,6 +171,178 @@ export type RouteQueryOutput<R extends RouteSpec> = R['query'] extends AnySchema
 const CHECK_FIELDS = 'Check the highlighted fields.';
 
 export const routes = {
+	/* =============================================================== authentication */
+
+	/**
+	 * register(input) → `{ email }` (the normalized address to verify).
+	 * - Schema: name trimmed, 2–50 chars; email trimmed, lower-cased, KAIST domain; password 8+
+	 *   chars, at most 72 bytes.
+	 * - Email that already has an account, verified or still PENDING → DUPLICATE_EMAIL "An account
+	 *   with this email already exists. Sign in instead." fieldErrors `{ email: "This email is
+	 *   already registered." }`; nothing changes and no code is sent (a PENDING student asks for a
+	 *   new code with resendVerification).
+	 * - Otherwise create a PENDING STUDENT account and issue a 6-digit code (10 min) through the
+	 *   email port (Account Email); the 60-second resend interval starts. The code is never
+	 *   returned or logged outside the logging email adapter.
+	 * - RATE_LIMITED "Too many attempts. Try again in N minutes." ("N seconds" under a minute, with
+	 *   `retryAfter` and a `Retry-After` header) once sign-ups from one client or for one address
+	 *   exceed their hourly budget. The other auth routes word their budgets the same way.
+	 */
+	register: route<{ email: string }>()({
+		method: 'POST',
+		path: '/auth/register',
+		auth: 'public',
+		status: 201,
+		response: 'data',
+		body: RegisterSchema,
+		validation: { message: CHECK_FIELDS, fieldErrors: true },
+		errors: ['VALIDATION', 'DUPLICATE_EMAIL', 'RATE_LIMITED']
+	}),
+
+	/**
+	 * verifyEmail(email, code) → null. Does not sign the user in.
+	 * - Schema: code is 6 digits after trimming ("The code has 6 digits."); summary "Enter the
+	 *   6-digit code.".
+	 * - No account for the email → NOT_FOUND "No pending registration for this email. Sign up
+	 *   first." fieldErrors `{ email: "No pending registration for this email." }`.
+	 * - Account already ACTIVE → success, no change.
+	 * - Each submission uses one of the code's 5 attempts, counted before the code is compared, so
+	 *   at most 5 are ever compared, also when many arrive at once.
+	 * - Code older than 10 minutes, or its 5 attempts used → EXPIRED_CODE "This code has expired.
+	 *   Request a new code." fieldErrors `{ code: "Code expired." }`.
+	 * - Wrong code → INVALID_CODE "That code is not correct. N attempts left." (or "Too many
+	 *   incorrect attempts. Request a new code." when none are left) fieldErrors
+	 *   `{ code: "Incorrect code." }`.
+	 * - Right code → account ACTIVE, `verifiedAt` now, code consumed.
+	 */
+	verifyEmail: route<null>()({
+		method: 'POST',
+		path: '/auth/verify-email',
+		auth: 'public',
+		status: 204,
+		response: 'none',
+		body: VerifyEmailSchema,
+		validation: { message: 'Enter the 6-digit code.', fieldErrors: true },
+		errors: ['VALIDATION', 'NOT_FOUND', 'EXPIRED_CODE', 'INVALID_CODE']
+	}),
+
+	/**
+	 * resendVerification(email) → `{ retryAfter: 60 }` (seconds until the next resend).
+	 * - No PENDING account for the email → NOT_FOUND "No pending registration for this email."
+	 *   fieldErrors `{ email: "No pending registration for this email." }`.
+	 * - Less than 60 s since the last code → RATE_LIMITED "You can request another code in N
+	 *   seconds." with `retryAfter: N` and a `Retry-After` header.
+	 * - Otherwise issue a new code (the previous one stops working), reset attempts, email it.
+	 * - Too many resends from one client → RATE_LIMITED "Too many attempts. Try again in N
+	 *   minutes.".
+	 */
+	resendVerification: route<{ retryAfter: number }>()({
+		method: 'POST',
+		path: '/auth/resend-code',
+		auth: 'public',
+		status: 200,
+		response: 'data',
+		body: EmailSchema,
+		validation: { message: CHECK_FIELDS, fieldErrors: true },
+		errors: ['VALIDATION', 'NOT_FOUND', 'RATE_LIMITED']
+	}),
+
+	/**
+	 * login(input) → CurrentUser, and sets the `access_token` cookie (JWE, 30 days, HttpOnly,
+	 * SameSite=Lax).
+	 * - Schema: email and password present ("Enter your email." / "Enter your password."); summary
+	 *   "Enter your email and password.".
+	 * - Unknown email or wrong password → INVALID_CREDENTIALS "Email or password is incorrect."
+	 *   (no field errors, same answer for both).
+	 * - Right password but account PENDING → UNVERIFIED "Verify your email before signing in."
+	 * - A restricted (even suspended) account can sign in; restrictions limit actions, not sessions.
+	 * - RATE_LIMITED "Too many attempts. Try again in N minutes." once attempts from one client or
+	 *   for one address exceed their 15-minute budget; a successful sign-in clears the address's
+	 *   count.
+	 */
+	login: route<CurrentUser>()({
+		method: 'POST',
+		path: '/auth/login',
+		auth: 'public',
+		status: 200,
+		response: 'data',
+		body: LoginSchema,
+		validation: { message: 'Enter your email and password.', fieldErrors: true },
+		errors: ['VALIDATION', 'INVALID_CREDENTIALS', 'UNVERIFIED', 'RATE_LIMITED']
+	}),
+
+	/**
+	 * logout() → null. Always succeeds, with or without a session, and clears the cookie.
+	 * - With a valid session: puts the token's `jti` on the Valkey blacklist until it would have
+	 *   expired, so the same token is refused from then on, and publishes `session.revoked`.
+	 */
+	logout: route<null>()({
+		method: 'POST',
+		path: '/auth/logout',
+		auth: 'optional',
+		status: 204,
+		response: 'none',
+		errors: []
+	}),
+
+	/**
+	 * requestPasswordReset(email) → null.
+	 * - Schema: KAIST email; summary "Use your KAIST email address." fieldErrors `{ email: "Use
+	 *   your KAIST email address ending in kaist.ac.kr." }`.
+	 * - Same 204 whether or not an account exists (no account enumeration).
+	 * - For an ACTIVE account: issue a 6-digit reset code (10 min, 5 attempts) and send it as an
+	 *   Account Email. Within 60 s of the previous reset code, or when one client has asked too
+	 *   often, nothing is sent (still 204).
+	 */
+	requestPasswordReset: route<null>()({
+		method: 'POST',
+		path: '/auth/request-password-reset',
+		auth: 'public',
+		status: 204,
+		response: 'none',
+		body: EmailSchema,
+		validation: { message: 'Use your KAIST email address.', fieldErrors: true },
+		errors: ['VALIDATION']
+	}),
+
+	/**
+	 * resetPassword(input) → null. Does not sign the user in.
+	 * - Schema: code 6 digits ("Enter the 6-digit code."), password 8+ chars, ≤ 72 bytes.
+	 * - Each submission uses one of the code's 5 attempts, counted before the code is compared.
+	 * - No outstanding reset code for the email, older than 10 minutes, or its 5 attempts used →
+	 *   EXPIRED_CODE "This reset code has expired. Request a new one." fieldErrors `{ code: "Code
+	 *   expired." }`.
+	 * - Wrong code → INVALID_CODE "That code is not correct." fieldErrors `{ code: "Incorrect
+	 *   code." }`.
+	 * - Right code → store the new bcrypt hash, consume the code and raise the account's
+	 *   `tokenVersion`, so every session issued before the reset is refused.
+	 * - Too many submissions from one client → RATE_LIMITED "Too many attempts. Try again in N
+	 *   minutes.".
+	 */
+	resetPassword: route<null>()({
+		method: 'POST',
+		path: '/auth/reset-password',
+		auth: 'public',
+		status: 204,
+		response: 'none',
+		body: ResetPasswordSchema,
+		validation: { message: CHECK_FIELDS, fieldErrors: true },
+		errors: ['VALIDATION', 'EXPIRED_CODE', 'INVALID_CODE', 'RATE_LIMITED']
+	}),
+
+	/**
+	 * Session restore (the web gateway's `hydrate`) → CurrentUser with only the restrictions in
+	 * force now. UNAUTHENTICATED means "anonymous", not an error to show.
+	 */
+	getMe: route<CurrentUser>()({
+		method: 'GET',
+		path: '/me',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		errors: ['UNAUTHENTICATED']
+	}),
+
 	proposeExchange: route<TransactionDetail>()({
 		method: 'POST',
 		path: '/conversations/:id/proposals',

@@ -10,7 +10,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { configureApp } from '../../../src/app.setup.js';
 import { CommonModule } from '../../../src/common/common.module.js';
-import { APP_CONFIG, loadConfig } from '../../../src/config/config.schema.js';
+import { APP_CONFIG, loadConfig, type AppConfig } from '../../../src/config/config.schema.js';
 
 /** The browser origin the test configuration allows. */
 export const APP_ORIGIN = 'http://localhost:5173';
@@ -24,6 +24,11 @@ const ENV = {
 	JWE_SECRET: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
 	APP_ORIGIN
 };
+
+/** A valid configuration for tests, with `env` on top. */
+export function testConfig(env: Record<string, string> = {}): AppConfig {
+	return loadConfig({ ...ENV, ...env });
+}
 
 export interface LogLine {
 	level: 'log' | 'error' | 'warn' | 'debug' | 'verbose' | 'fatal';
@@ -78,7 +83,7 @@ export interface TestApp {
 }
 
 export async function startTestApp(spec: TestAppSpec = {}): Promise<TestApp> {
-	const config = loadConfig({ ...ENV, ...spec.env });
+	const config = testConfig(spec.env);
 	const logger = new CapturingLogger();
 	const root: DynamicModule = {
 		module: class TestAppModule {},

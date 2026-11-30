@@ -1,7 +1,7 @@
 /**
  * In-memory stand-in for the iovalkey client: only the commands the Valkey adapters use, with
- * Valkey's answers (`OK`/`null` for SET, -2/-1 from TTL, `[error, result]` pairs from EXEC) and a
- * clock the test moves with `advance`.
+ * Valkey's answers (`OK`/`null` for SET, -2/-1 from TTL, `[error, result]` pairs from EXEC), a
+ * clock the test moves with `advance`, and an outage switch (`down`).
  */
 import type { Valkey } from 'iovalkey';
 
@@ -17,6 +17,8 @@ export class FakeValkey {
 	/** Starts at the real time, so adapters that read `Date.now()` agree with it. */
 	now = Date.now();
 	readonly published: { channel: string; message: string }[] = [];
+	/** While `true` every command fails, as iovalkey's do when Valkey cannot be reached. */
+	down = false;
 	private readonly data = new Map<string, Entry>();
 
 	/** The fake typed as the client the adapters take. */
@@ -33,6 +35,7 @@ export class FakeValkey {
 	}
 
 	async set(key: string, value: string, ...options: (string | number)[]): Promise<'OK' | null> {
+		this.reachable();
 		let expiresAt: number | null = null;
 		let onlyIfAbsent = false;
 		for (let i = 0; i < options.length; i++) {
@@ -49,24 +52,29 @@ export class FakeValkey {
 	}
 
 	async get(key: string): Promise<string | null> {
+		this.reachable();
 		return this.entry(key)?.value ?? null;
 	}
 
 	async mget(...keys: string[]): Promise<(string | null)[]> {
+		this.reachable();
 		return keys.map((key) => this.entry(key)?.value ?? null);
 	}
 
 	async del(...keys: string[]): Promise<number> {
+		this.reachable();
 		let removed = 0;
 		for (const key of keys) if (this.entry(key) && this.data.delete(key)) removed++;
 		return removed;
 	}
 
 	async exists(key: string): Promise<number> {
+		this.reachable();
 		return this.entry(key) ? 1 : 0;
 	}
 
 	async incr(key: string): Promise<number> {
+		this.reachable();
 		const entry = this.entry(key);
 		const value = Number(entry?.value ?? 0) + 1;
 		this.data.set(key, { value: String(value), expiresAt: entry?.expiresAt ?? null });
@@ -74,6 +82,7 @@ export class FakeValkey {
 	}
 
 	async ttl(key: string): Promise<number> {
+		this.reachable();
 		const entry = this.entry(key);
 		if (!entry) return -2;
 		if (entry.expiresAt === null) return -1;
@@ -81,6 +90,7 @@ export class FakeValkey {
 	}
 
 	async expire(key: string, seconds: number): Promise<number> {
+		this.reachable();
 		const entry = this.entry(key);
 		if (!entry) return 0;
 		entry.expiresAt = this.now + seconds * 1000;
@@ -88,6 +98,7 @@ export class FakeValkey {
 	}
 
 	async call(command: string, ...args: string[]): Promise<unknown> {
+		this.reachable();
 		if (command.toUpperCase() !== 'DELIFEQ') throw new Error(`FakeValkey: unsupported ${command}`);
 		const [key, value] = args as [string, string];
 		if (this.entry(key)?.value !== value) return 0;
@@ -96,6 +107,7 @@ export class FakeValkey {
 	}
 
 	async publish(channel: string, message: string): Promise<number> {
+		this.reachable();
 		this.published.push({ channel, message });
 		return 0;
 	}
@@ -108,14 +120,11 @@ export class FakeValkey {
 				get: (_target, name: string) => {
 					if (name === 'exec') {
 						return async () => {
-							const results: [null, unknown][] = [];
-							for (const [command, args] of queued) {
-								const run = (this as unknown as Record<string, (...a: unknown[]) => unknown>)[
-									command
-								]!;
-								results.push([null, await run.apply(this, args)]);
-							}
-							return results;
+							// Like Valkey, run the whole transaction before any other command: every
+							// command starts (and, having no await inside, finishes) before the first await.
+							const commands = this as unknown as Record<string, (...a: unknown[]) => unknown>;
+							const pending = queued.map(([command, args]) => commands[command]!.apply(this, args));
+							return (await Promise.all(pending)).map((result) => [null, result]);
 						};
 					}
 					return (...args: unknown[]) => {
@@ -126,6 +135,10 @@ export class FakeValkey {
 			}
 		);
 		return chain;
+	}
+
+	private reachable(): void {
+		if (this.down) throw new Error('Connection is closed.');
 	}
 
 	private entry(key: string): Entry | undefined {

@@ -1,9 +1,8 @@
 /**
  * Cross-cutting pieces every feature module relies on, registered once:
  * transactions (CLS + Prisma adapter), the event bus, the audit log, and the global HTTP
- * pipeline: `OriginGuard` → `ContractInterceptor` → handler, with `AppExceptionFilter` producing
- * every error body. The session guard, which comes with accounts and sessions, runs after
- * `OriginGuard`.
+ * pipeline: `OriginGuard` → `AuthGuard` (registered by the auth module) → `ContractInterceptor` →
+ * handler, with `AppExceptionFilter` producing every error body.
  */
 import { Global, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';

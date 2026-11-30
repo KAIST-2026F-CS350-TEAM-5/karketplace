@@ -1,7 +1,6 @@
 /**
- * Who is calling, as established by the global session guard. The guard comes with accounts and
- * sessions; until it is installed no request carries a session, so `@CurrentUser()` answers
- * UNAUTHENTICATED and `@OptionalUser()` gives `null`. The rules it enforces:
+ * Who is calling, as established by the global `AuthGuard` (`modules/auth/auth.guard.ts`). The
+ * rules it enforces:
  *
  * Every route is private by default. A contract route (`@Endpoint(routes.x)`) gets its access rule
  * from `routes.x.auth`: `public`, `optional`, `user` (signed-in, verified, active account) or

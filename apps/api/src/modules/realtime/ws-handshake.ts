@@ -1,7 +1,8 @@
 /**
- * Who opened a socket. A gateway reads `req.principal` in `handleConnection(client, req)`. The
- * `WsHandshakeAuthenticator` (cookie → JWE → blacklist) comes with accounts and sessions; while
- * none is bound, `RealtimeWsAdapter` refuses every handshake.
+ * Who opened a socket. A gateway reads `req.principal` in `handleConnection(client, req)`. The auth
+ * module binds `WsHandshakeAuthenticator` to `SessionWsAuthenticator` (cookie → JWE → blacklist,
+ * the checks of an HTTP `user` route); while none is bound, `RealtimeWsAdapter` refuses every
+ * handshake.
  */
 import type { IncomingMessage } from 'node:http';
 

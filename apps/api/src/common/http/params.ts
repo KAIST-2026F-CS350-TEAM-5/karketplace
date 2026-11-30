@@ -8,6 +8,8 @@
  *   service answers its own NOT_FOUND message (the contract: a malformed id is NOT_FOUND, never
  *   400 or 500).
  * - `@IfMatchVersion()`: the version from `If-Match` (`"3"`, `W/"3"`, `3`), or `null`.
+ * - `@ClientIp()`: the client address, for rate limits (`TRUST_PROXY` decides whether
+ *   X-Forwarded-For counts).
  */
 import {
 	createParamDecorator,
@@ -52,3 +54,8 @@ export const IdParam = (name: string) => Param(name, new IdPipe());
 export const IfMatchVersion = createParamDecorator((_: unknown, context: ExecutionContext) =>
 	parseVersionEtag(context.switchToHttp().getRequest<Request>().header(HEADER_IF_MATCH))
 );
+
+export const ClientIp = createParamDecorator((_: unknown, context: ExecutionContext): string => {
+	const req = context.switchToHttp().getRequest<Request>();
+	return req.ip ?? req.socket.remoteAddress ?? 'unknown';
+});

@@ -177,7 +177,7 @@ test('FR-REQ-03/09: requests use API filters, order and cursor and retain the se
 	await page.getByLabel('Category', { exact: true }).selectOption('BOOKS');
 	await page.getByLabel('Condition', { exact: true }).selectOption('USED');
 	await page.getByLabel('Sort by').selectOption('deadline');
-	await page.getByRole('button', { name: 'Search', exact: true }).click();
+	await page.getByRole('searchbox', { name: 'Keyword', exact: true }).press('Enter');
 	await expect(page.getByRole('link', { name: sooner.title })).toBeVisible();
 	expect(Object.fromEntries(server.searches.at(-1) ?? [])).toEqual({
 		q: 'physics',

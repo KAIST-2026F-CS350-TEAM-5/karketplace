@@ -230,7 +230,7 @@ test('FR-DISC-02/03/04: search validates prices and restores filters, sorting an
 	const maximum = page.getByLabel('Maximum price (₩)');
 	await maximum.fill('5000');
 	const searchesBefore = api.searches.length;
-	await page.getByRole('button', { name: 'Search', exact: true }).click();
+	await page.getByRole('searchbox', { name: 'Keyword', exact: true }).press('Enter');
 	await expect(maximum).toBeFocused();
 	await expect(maximum).toHaveAccessibleDescription(
 		'Maximum price must be at least the minimum price.'
@@ -238,7 +238,7 @@ test('FR-DISC-02/03/04: search validates prices and restores filters, sorting an
 	expect(api.searches).toHaveLength(searchesBefore);
 
 	await maximum.fill('15000');
-	await page.getByRole('button', { name: 'Search', exact: true }).click();
+	await page.getByRole('searchbox', { name: 'Keyword', exact: true }).press('Enter');
 	await expect(page.getByRole('link', { name: book.title })).toBeVisible();
 	expect(Object.fromEntries(api.searches.at(-1) ?? [])).toEqual({
 		q: 'campus & lab',

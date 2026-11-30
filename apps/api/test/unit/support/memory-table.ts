@@ -8,7 +8,10 @@
  * - `orderBy`: one key or a list, `asc` / `desc` or `{ sort, nulls }`; without `nulls`, nulls
  *   come last ascending and first descending, as in PostgreSQL;
  * - `take`; `select` and `include` of declared relations, each with a `select` of scalar fields;
- * - `data`: values, `{ increment }`, and objects only in the fields declared as JSON.
+ * - `data`: values, `{ increment }`, and objects only in the fields declared as JSON;
+ * - `update` of the row a `where` of exactly `{ id }` names, with Prisma's P2025 when there is
+ *   none; `updateMany` and `updateManyAndReturn` of every row a `where` matches. Each sets the
+ *   table's `@updatedAt` field, when one is declared, unless `data` sets it.
  *
  * What PostgreSQL itself decides is not modelled: column types and ranges, constraints and
  * foreign keys, collations (strings compare by UTF-16 code unit here), row locks and isolation.
@@ -149,6 +152,8 @@ export interface MemoryTableOptions<T extends Row> {
 	relations?: Record<string, (row: T) => Row | null>;
 	/** Fields that hold JSON, so `data` may put an object in them. */
 	json?: readonly string[];
+	/** The field the schema marks `@updatedAt`: Prisma sets it to the time of every update. */
+	updatedAt?: keyof T & string;
 }
 
 /** One model delegate: the calls the repositories make, with Prisma's answers. */
@@ -209,16 +214,47 @@ export class MemoryTable<T extends Row> {
 		return taken.map((row) => this.shape(structuredClone(row), args));
 	}
 
+	/** The row of the id `where` names, changed; what Prisma throws (P2025) when there is none. */
+	async update(args: { where: Where; data: Row }): Promise<T> {
+		allowOnly(args, ['where', 'data'], 'update');
+		const keys = Object.keys(args.where);
+		if (keys.length !== 1 || typeof args.where.id !== 'string') {
+			unsupported('update whose where is not exactly { id }');
+		}
+		const [row] = this.write(args.where, args.data);
+		if (!row) {
+			throw Object.assign(new Error('No record was found for an update.'), {
+				name: 'PrismaClientKnownRequestError',
+				code: 'P2025'
+			});
+		}
+		return row;
+	}
+
 	async updateMany(args: { where: Where; data: Row }): Promise<{ count: number }> {
 		allowOnly(args, ['where', 'data'], 'updateMany');
-		this.checkData(args.data, ['increment']);
-		let count = 0;
+		return { count: this.write(args.where, args.data).length };
+	}
+
+	/** Every row `where` matches, changed, as it is now. */
+	async updateManyAndReturn(args: { where: Where; data: Row }): Promise<T[]> {
+		allowOnly(args, ['where', 'data'], 'updateManyAndReturn');
+		return this.write(args.where, args.data);
+	}
+
+	/** Apply `data` (and `@updatedAt`) to every row `where` matches; copies of the changed rows. */
+	private write(where: Where, data: Row): T[] {
+		this.checkData(data, ['increment']);
+		const stamp = this.options.updatedAt;
+		const change = stamp && data[stamp] === undefined ? { ...data, [stamp]: new Date() } : data;
+		const changed: T[] = [];
 		this.rows = this.rows.map((row) => {
-			if (!matches(row, args.where)) return row;
-			count += 1;
-			return this.applyData(row, args.data);
+			if (!matches(row, where)) return row;
+			const next = this.applyData(row, change);
+			changed.push(structuredClone(next));
+			return next;
 		});
-		return { count };
+		return changed;
 	}
 
 	private checkData(data: Row, operations: readonly string[] = []): void {

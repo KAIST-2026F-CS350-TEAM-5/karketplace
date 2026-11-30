@@ -19,6 +19,7 @@ import {
 	REPORT_REASONS,
 	REPORT_STATUSES,
 	REPORT_TARGET_TYPES,
+	REQUEST_SORTS,
 	RESTRICTION_SCOPES
 } from './domain.ts';
 import {
@@ -41,6 +42,8 @@ import {
 	PROPOSAL_LOCATION_MAX,
 	PROPOSAL_NOTE_MAX,
 	REPORT_DETAILS_MAX,
+	REQUEST_DESCRIPTION_MAX,
+	REQUEST_TITLE_MAX,
 	RESTRICTION_DURATION_MAX_DAYS,
 	RESTRICTION_REASON_MAX,
 	REVIEW_COMMENT_MAX,
@@ -49,6 +52,7 @@ import {
 	SEARCH_QUERY_MAX,
 	VERIFICATION_CODE_PATTERN
 } from './limits.ts';
+import { isCalendarDate, serviceToday } from './time.ts';
 
 /* ------------------------------------------------------------------ building blocks */
 
@@ -161,6 +165,15 @@ export const ListingSearchQuerySchema = v.object({
 	minPrice: v.optional(queryInt(0, MAX_PRICE_KRW, SEARCH_PRICE)),
 	maxPrice: v.optional(queryInt(0, MAX_PRICE_KRW, SEARCH_PRICE)),
 	sort: v.optional(v.picklist(LISTING_SORTS, 'Choose a valid sort order.'), 'newest')
+});
+
+/** `GET /requests` (listRequests): the fields of `RequestSearch` plus a page size. */
+export const RequestListQuerySchema = v.object({
+	...PageQuerySchema.entries,
+	q: optionalQueryText,
+	category: v.optional(v.picklist(CATEGORIES, 'Choose a valid category.')),
+	desiredCondition: v.optional(v.picklist(CONDITIONS, 'Choose a valid condition.')),
+	sort: v.optional(v.picklist(REQUEST_SORTS, 'Choose a valid sort order.'), 'newest')
 });
 
 export const ReportListQuerySchema = v.object({
@@ -287,6 +300,56 @@ export const ListingSchema = v.pipe(
 	}))
 );
 
+/* ------------------------------------------------------------------ item requests */
+
+const BUDGET_MESSAGE = `Enter a whole-won budget from ₩0 to ₩${MAX_PRICE_KRW.toLocaleString('en-KR')}.`;
+const INVALID_DATE = 'Choose a valid date.';
+
+/** `createRequest` and `updateRequest` body (`RequestInput`). Only the description is required. */
+export const RequestSchema = form({
+	/** Optional: missing, `null` or blank is no title. */
+	title: v.nullish(
+		v.pipe(
+			v.string('Enter the title as text.'),
+			v.trim(),
+			v.maxLength(REQUEST_TITLE_MAX, `Keep the title under ${REQUEST_TITLE_MAX} characters.`),
+			storable(UNSAVABLE),
+			v.transform((value) => value || null)
+		),
+		null
+	),
+	description: v.pipe(
+		requiredText(
+			REQUEST_DESCRIPTION_MAX,
+			'Describe what you are looking for.',
+			`Keep the description under ${REQUEST_DESCRIPTION_MAX} characters.`
+		),
+		storable(UNSAVABLE)
+	),
+	category: v.nullish(v.picklist(CATEGORIES, 'Choose a valid category.'), null),
+	maxPrice: v.nullish(
+		v.pipe(
+			v.number(BUDGET_MESSAGE),
+			v.integer(BUDGET_MESSAGE),
+			v.minValue(0, BUDGET_MESSAGE),
+			v.maxValue(MAX_PRICE_KRW, BUDGET_MESSAGE)
+		),
+		null
+	),
+	desiredCondition: v.nullish(v.picklist(CONDITIONS, 'Choose a valid condition.'), null),
+	/** A calendar date in Korea, today or later by the server's clock when the request arrives. */
+	deadline: v.nullish(
+		v.pipe(
+			v.string(INVALID_DATE),
+			v.isoDate(INVALID_DATE),
+			// `v.isoDate` alone lets `2026-02-31` through.
+			v.check(isCalendarDate, INVALID_DATE),
+			v.check((date) => date >= serviceToday(), 'Choose today or a future date in Korea time.')
+		),
+		null
+	)
+});
+
 /* ------------------------------------------------------------------ issues to fieldErrors */
 
 /** The parts of a Valibot issue or a Standard Schema issue that `toFieldErrors` reads. */
@@ -324,12 +387,14 @@ export function toFieldErrors(
 
 export type PageQuery = v.InferOutput<typeof PageQuerySchema>;
 export type ListingSearchQuery = v.InferOutput<typeof ListingSearchQuerySchema>;
+export type RequestListQuery = v.InferOutput<typeof RequestListQuerySchema>;
 export type RegisterBody = v.InferOutput<typeof RegisterSchema>;
 export type VerifyEmailBody = v.InferOutput<typeof VerifyEmailSchema>;
 export type EmailBody = v.InferOutput<typeof EmailSchema>;
 export type LoginBody = v.InferOutput<typeof LoginSchema>;
 export type ResetPasswordBody = v.InferOutput<typeof ResetPasswordSchema>;
 export type ListingBody = v.InferOutput<typeof ListingSchema>;
+export type RequestBody = v.InferOutput<typeof RequestSchema>;
 
 const optionalText = (max: number, message: string) =>
 	v.nullish(

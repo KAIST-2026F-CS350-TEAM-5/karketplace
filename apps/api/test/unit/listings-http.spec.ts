@@ -6,7 +6,6 @@
  */
 import { randomUUID } from 'node:crypto';
 import { APP_GUARD } from '@nestjs/core';
-import { SESSION_COOKIE } from '@karketplace/contracts';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditLogService } from '../../src/common/audit/audit-log.service.js';
@@ -17,19 +16,15 @@ import { ListingRepository } from '../../src/modules/listings/listing.repository
 import { ListingsController } from '../../src/modules/listings/listings.controller.js';
 import { PrismaListingRepository } from '../../src/modules/listings/prisma-listing.repository.js';
 import { AuthGuard } from '../../src/modules/auth/auth.guard.js';
-import { JoseSessionTokens } from '../../src/modules/auth/session-token.js';
 import type { UserRecord } from '../../src/modules/users/user.repository.js';
-import { startTestApp, testConfig, type TestApp } from './support/http-app.js';
-import {
-	listingFakes,
-	listingProviders,
-	memoryTransactionHost,
-	type ListingFakes
-} from './support/listings.js';
+import { startTestApp, type TestApp } from './support/http-app.js';
+import { caller, cookieFor, error } from './support/http-client.js';
+import { listingFakes, listingProviders, type ListingFakes } from './support/listings.js';
+import { memoryTransactionHost } from './support/memory-app.js';
 
 const fakes: ListingFakes = listingFakes();
-const tokens = new JoseSessionTokens(testConfig());
 let api: TestApp;
+const call = caller(() => api);
 let kim: UserRecord;
 let lee: UserRecord;
 let park: UserRecord;
@@ -57,30 +52,6 @@ afterAll(async () => {
 	await api.close();
 });
 
-async function cookieFor(user: UserRecord): Promise<string> {
-	const { token } = await tokens.issue(user.id, user.tokenVersion);
-	return `${SESSION_COOKIE}=${token}`;
-}
-
-async function call(
-	path: string,
-	init: { method?: string; cookie?: string; body?: BodyInit; json?: unknown } = {}
-) {
-	const headers: Record<string, string> = {};
-	if (init.cookie) headers.cookie = init.cookie;
-	if (init.json !== undefined) headers['content-type'] = 'application/json';
-	const response = await fetch(`${api.origin}/api/v1${path}`, {
-		method: init.method ?? 'GET',
-		headers,
-		body: init.json !== undefined ? JSON.stringify(init.json) : init.body
-	});
-	const type = response.headers.get('content-type') ?? '';
-	const body = type.includes('json')
-		? ((await response.json()) as Record<string, unknown>)
-		: Buffer.from(await response.arrayBuffer());
-	return { status: response.status, headers: response.headers, body };
-}
-
 function form(field: string, name: string, type: string, bytes: Uint8Array): FormData {
 	const data = new FormData();
 	data.set(field, new Blob([new Uint8Array(bytes)], { type }), name);
@@ -95,10 +66,6 @@ const png = () =>
 const stored = () => ({
 	objects: fakes.storage.objects.size,
 	rows: fakes.database.listingImage.rows.length
-});
-
-const error = (code: string, message: string, extra: Record<string, unknown> = {}) => ({
-	error: { code, message, ...extra, requestId: expect.any(String) }
 });
 
 describe('FR-LIST-09: a photo is uploaded as multipart form data in the field the web client uses', () => {

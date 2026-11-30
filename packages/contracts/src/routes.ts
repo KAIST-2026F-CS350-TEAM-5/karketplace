@@ -30,6 +30,7 @@ import type {
 	AppNotification,
 	CurrentUser,
 	Id,
+	ItemRequest,
 	Listing,
 	MyActivity,
 	PublicProfile,
@@ -54,6 +55,8 @@ import {
 	RemoveContentSchema,
 	ReportListQuerySchema,
 	ReportSchema,
+	RequestListQuerySchema,
+	RequestSchema,
 	ResetPasswordSchema,
 	ResolveReportSchema,
 	RestrictionSchema,
@@ -536,6 +539,140 @@ export const routes = {
 		status: 200,
 		response: 'data',
 		etag: true,
+		errors: ['NOT_FOUND', 'FORBIDDEN', 'CONFLICT']
+	}),
+
+	/* =============================================================== item requests */
+
+	/**
+	 * listRequests(query) → ItemRequest[] (paged): ACTIVE requests only.
+	 * - A request whose deadline day (Korea time) has ended counts as CANCELED with
+	 *   `closeReason: EXPIRED` in every read and every change from then on, so it is not listed.
+	 * - `q`: case-insensitive substring of the title or of the description (`%` and `_` are literal).
+	 * - `category`, `desiredCondition`: exact match. A request without a category (or without a
+	 *   desired condition) matches no value of that filter; it shows only when the filter is absent.
+	 * - `sort`: `newest` (createdAt desc, default); `deadline` (soonest deadline first, requests
+	 *   without one last); `budgetDesc` (highest `maxPrice` first, requests without one last).
+	 *   Ties fall back to createdAt desc, then id ascending, so the cursor order is stable. A cursor
+	 *   is valid only with the sort it was issued for.
+	 * - A bad query or cursor answers VALIDATION with the first issue's message and no field errors.
+	 */
+	listRequests: route<ItemRequest>()({
+		method: 'GET',
+		path: '/requests',
+		auth: 'user',
+		status: 200,
+		response: 'page',
+		query: RequestListQuerySchema,
+		validation: { message: 'Check the list options.', fieldErrors: false },
+		errors: ['VALIDATION']
+	}),
+
+	/**
+	 * getRequest(id) → ItemRequest in any status (an expired one reads as CANCELED / EXPIRED).
+	 * - Missing → NOT_FOUND "This request does not exist."
+	 * - REMOVED and the actor is neither the requester nor an administrator → NOT_FOUND "This
+	 *   request was removed and is no longer available."
+	 */
+	getRequest: route<ItemRequest>()({
+		method: 'GET',
+		path: '/requests/:id',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		errors: ['NOT_FOUND']
+	}),
+
+	/**
+	 * createRequest(input) → ItemRequest (ACTIVE, `closeReason: null`).
+	 * - Guard POST_CONTENT.
+	 * - Schema: see `RequestSchema` (description required, ≤ 1000; title ≤ 80, blank → null;
+	 *   budget whole won 0–10,000,000; deadline a `yyyy-mm-dd` calendar date, today or later in
+	 *   Korea).
+	 */
+	createRequest: route<ItemRequest>()({
+		method: 'POST',
+		path: '/requests',
+		auth: 'user',
+		status: 201,
+		response: 'data',
+		body: RequestSchema,
+		validation: { message: CHECK_FIELDS, fieldErrors: true },
+		errors: ['VALIDATION', 'RESTRICTED']
+	}),
+
+	/**
+	 * updateRequest(id, input) → ItemRequest, still ACTIVE. Sends the whole `RequestInput` (PATCH
+	 * replaces every editable field); no version check.
+	 * - Missing → NOT_FOUND "This request does not exist."; REMOVED and hidden from the actor as
+	 *   in getRequest → NOT_FOUND "This request was removed and is no longer available."
+	 * - Not the requester → FORBIDDEN "Only the requester can edit this request."
+	 * - Not ACTIVE → CONFLICT "This request is already {fulfilled|canceled|removed}.", or "This
+	 *   request has expired." once its deadline day has ended (CANCELED / EXPIRED).
+	 * - Guard POST_CONTENT. Schema as createRequest.
+	 */
+	updateRequest: route<ItemRequest>()({
+		method: 'PATCH',
+		path: '/requests/:id',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		body: RequestSchema,
+		validation: { message: CHECK_FIELDS, fieldErrors: true },
+		errors: ['VALIDATION', 'NOT_FOUND', 'FORBIDDEN', 'CONFLICT', 'RESTRICTED']
+	}),
+
+	/**
+	 * fulfillRequest(id) → ItemRequest (FULFILLED, `closeReason: FULFILLED_BY_OWNER`). The requester
+	 * closes the request by hand; a request never has a transaction.
+	 * - Missing, or REMOVED and hidden from the actor → NOT_FOUND as getRequest.
+	 * - Not the requester → FORBIDDEN "Only the requester can close this request."
+	 * - Not ACTIVE → CONFLICT "This request is already {fulfilled|canceled|removed}.", or "This
+	 *   request has expired." once its deadline day has ended (CANCELED / EXPIRED).
+	 * - No restriction guard: closing only takes the request off the board, so a requester under
+	 *   any restriction, ALL included, may still do it.
+	 */
+	fulfillRequest: route<ItemRequest>()({
+		method: 'POST',
+		path: '/requests/:id/fulfill',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		errors: ['NOT_FOUND', 'FORBIDDEN', 'CONFLICT']
+	}),
+
+	/**
+	 * cancelRequest(id) → ItemRequest (CANCELED, `closeReason: CANCELED_BY_OWNER`).
+	 * - Missing, or REMOVED and hidden from the actor → NOT_FOUND as getRequest.
+	 * - Not the requester → FORBIDDEN "Only the requester can cancel this request."
+	 * - Not ACTIVE → CONFLICT "This request is already {fulfilled|canceled|removed}.", or "This
+	 *   request has expired." once its deadline day has ended (CANCELED / EXPIRED).
+	 * - No restriction guard: like fulfilling, a requester under any restriction may still do it.
+	 */
+	cancelRequest: route<ItemRequest>()({
+		method: 'POST',
+		path: '/requests/:id/cancel',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		errors: ['NOT_FOUND', 'FORBIDDEN', 'CONFLICT']
+	}),
+
+	/**
+	 * removeRequest(id) → ItemRequest (REMOVED, `closeReason: REMOVED`). Logical delete, allowed
+	 * from any status except REMOVED.
+	 * - Missing, or REMOVED and hidden from the actor → NOT_FOUND as getRequest.
+	 * - Not the requester → FORBIDDEN "Only the requester can delete this request."
+	 * - Already REMOVED → CONFLICT "This request is already removed."
+	 * - No restriction guard: a requester under any restriction, ALL included, may still take a
+	 *   request down.
+	 */
+	removeRequest: route<ItemRequest>()({
+		method: 'DELETE',
+		path: '/requests/:id',
+		auth: 'user',
+		status: 200,
+		response: 'data',
 		errors: ['NOT_FOUND', 'FORBIDDEN', 'CONFLICT']
 	}),
 

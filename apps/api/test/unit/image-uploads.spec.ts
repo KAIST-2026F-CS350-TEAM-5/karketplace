@@ -18,7 +18,8 @@ import {
 import { ImagesService } from '../../src/modules/images/images.service.js';
 import { ListingsService } from '../../src/modules/listings/listings.service.js';
 import { RestrictionPolicy } from '../../src/modules/users/restriction-policy.service.js';
-import { failure, principalOf, startListings, type Listings } from './support/listings.js';
+import { startListings, type Listings } from './support/listings.js';
+import { failure, principalOf } from './support/memory-app.js';
 
 const MiB = 1024 * 1024;
 

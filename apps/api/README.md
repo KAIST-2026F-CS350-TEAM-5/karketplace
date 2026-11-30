@@ -5,8 +5,9 @@ object storage (RustFS). REST lives under `/api/v1` and the WebSocket endpoint i
 contract is `@karketplace/contracts` (`packages/contracts`): routes, schemas, envelopes, error codes
 and socket events. The API currently has its request pipeline, the domain event bus, the ports to
 the external services, `GET /api/v1/health`, accounts (registration with email verification,
-sessions, password reset, `GET /api/v1/me`) and listings with their photos (upload, publish, edit,
-remove, External Completion, search); the other feature modules are added one at a time.
+sessions, password reset, `GET /api/v1/me`), listings with their photos (upload, publish, edit,
+remove, External Completion, search) and item requests (post, edit, fulfill, cancel, remove, the
+board with its filters and sorts); the other feature modules are added one at a time.
 
 ## Run
 
@@ -179,6 +180,58 @@ curl -b cookies.txt -o lamp.webp $api/images/<photo id>
   `NoopListingLifecycleHooks` answers (nothing to cancel, nothing agreed). The hooks run inside
   the listing's transaction, so a hook that throws rolls the change back.
 
+## Item requests
+
+A student who needs something nobody has listed posts an item request, and other students browse
+the request board. With the cookie jar from above:
+
+```sh
+curl -i -b cookies.txt -X POST $api/requests -H "$json" -d '{"title":"Physics textbook",
+  "description":"Used, for PHYS101.","category":"BOOKS","maxPrice":15000,
+  "desiredCondition":"USED","deadline":"2026-12-24"}'
+# 201 {"data":{"id":"<request id>",…,"status":"ACTIVE","closeReason":null,…}}
+curl -i -b cookies.txt "$api/requests?q=physics&category=BOOKS&sort=deadline"
+curl -i -b cookies.txt -X PATCH $api/requests/<request id> -H "$json" -d '…'
+curl -i -b cookies.txt -X POST $api/requests/<request id>/fulfill
+curl -i -b cookies.txt -X DELETE $api/requests/<request id>
+```
+
+- **Fields.** Only `description` is required (at most 1000 characters). `title` (at most 80; a
+  blank one is none), `category`, `maxPrice` (whole won, 0 to 10,000,000), `desiredCondition` and
+  `deadline` are optional. A deadline is a calendar date `yyyy-mm-dd` in Korea time, today or
+  later by the server's clock when the request arrives; there is no latest date. An edit
+  (`PATCH /requests/:id`) sends the whole `RequestInput` and takes no `If-Match`.
+- **Deadline.** A request whose deadline day has ended in Korea counts as CANCELED with
+  `closeReason: EXPIRED` from midnight on: every read shows it that way, the board leaves it out,
+  and an edit, fulfillment or cancellation answers CONFLICT "This request has expired."; it can
+  only be removed. Its row keeps saying ACTIVE until `RequestStateService.expireOverdue` writes the
+  change down, which nothing runs on a schedule yet.
+- **Status.** `requests/request.policy.ts` holds SDD 5.5.1 as a table. The requester edits an
+  ACTIVE request, marks it fulfilled (`POST /requests/:id/fulfill`) or canceled
+  (`POST /requests/:id/cancel`), and removes it in any status but REMOVED (`DELETE`, a logical
+  delete). A change its status does not allow answers CONFLICT naming that status ("This request
+  is already fulfilled.", or "This request has expired."). Anyone else gets FORBIDDEN,
+  administrators included; for a REMOVED request other students get NOT_FOUND instead, since only
+  its requester and administrators can read it. An administrator's removal is
+  `RequestStateService.removeByAdmin`, which no route calls yet. A change by a student or an
+  administrator locks the request's row (`SELECT … FOR UPDATE`) and checks the status again under
+  the lock, so of two changes at once the second sees what the first did; `expireOverdue` is one
+  conditional update of the rows still stored ACTIVE (see convention 3). Removals are audited
+  (`request.removed`, `request.removedByAdmin`); every change publishes `request.changed`, a status
+  change `request.statusChanged` too, and an expiry `request.expired`.
+- **Board.** `GET /requests` lists ACTIVE requests whose deadline has not passed. `q` matches the
+  title or the description (case-insensitive; `%` and `_` are literal); `category` and
+  `desiredCondition` match exactly, and a request without that field matches no value of the
+  filter. `sort` is `newest` (the default), `deadline` (soonest first) or `budgetDesc` (highest
+  `maxPrice` first), requests without a deadline or budget last, ties newest first, then by id. A
+  page holds `limit` requests (20 by default, at most 100); `page.nextCursor` continues the same
+  board and is refused under another sort.
+- **Restrictions.** POST_CONTENT (or ALL) blocks posting and editing with RESTRICTED. Fulfilling,
+  canceling and removing stay allowed under any restriction, ALL included: they only take a
+  request off the board.
+- **Responses.** The web client's response form posts to `POST /requests/:id/responses`; that
+  route does not exist yet and answers NOT_FOUND.
+
 ## Scripts
 
 Run them with `pnpm --filter @karketplace/api <script>`, or `pnpm test:api` from the root.
@@ -231,8 +284,9 @@ Prisma 7 does not read `.env` itself; the `db:*` scripts pass it with
   reset, rate limits, the global `AuthGuard` and the `/ws` handshake check); `images` (uploads and
   how many run at once, re-encoding with sharp, attaching photos to listings, `GET /images/:id`);
   `listings` (create, edit, search, the status table and `ListingStateService`, the lifecycle
-  hooks); and `realtime`, which so far holds only the `/ws` handshake adapter. No socket gateway
-  exists yet, so `/ws` answers 404 to every upgrade.
+  hooks); `requests` (post, edit, the board, the status table with the deadline rule and
+  `RequestStateService`); and `realtime`, which so far holds only the `/ws` handshake adapter. No
+  socket gateway exists yet, so `/ws` answers 404 to every upgrade.
 
 ## Layering (every feature module)
 
@@ -273,10 +327,22 @@ probe logic itself, with no service, repository or store port in between.
    message, and its details go to the log only.
 3. **Transactions.** Put `@Transactional()` from `common/persistence/transactional.ts` (never the
    library's) on service methods that write. Repositories use `this.db`, which joins the ambient
-   transaction. Use row versions (`version`) or `updateMany({ where: { id, version } })` with a
-   count check for optimistic concurrency; throw to roll back.
+   transaction; throw to roll back. Keep two changes at once from overwriting each other in one
+   of three ways:
+   - a row version (`version`), written with `updateMany({ where: { id, version } })` and a count
+     check: for a record the client edits from a copy it loaded and sends back with `If-Match`
+     (listings);
+   - a conditional `updateMany` whose `where` holds everything the change requires, with a count
+     check (or `updateManyAndReturn` and the rows it returns): for a change decided by column
+     values alone (attaching a photo, expiring item requests);
+   - a row lock: `SELECT … FOR UPDATE` through `$queryRaw` first, then read the row, decide in
+     code and `update`: for a record without a version column whose change is decided by rules
+     the database cannot express (item requests: who acts, the effective state at the deadline,
+     restrictions).
 4. **Repositories.** Port: `export abstract class XRepository`, whose abstract methods return the
-   generated Prisma model types (`Promise<XRecord | null>`). Adapter:
+   generated Prisma model types (`Promise<XRecord | null>`); where a column's type is not the one
+   the domain uses, the record has the domain's type there and only the adapter converts it (an
+   item request's `DATE` deadline is an `IsoDate`, `yyyy-mm-dd`). Adapter:
    `@Injectable() class PrismaXRepository extends PrismaRepository implements XRepository`. Bind:
    `{ provide: XRepository, useClass: PrismaXRepository }`. Lists: `decodeCursor`, `keysetWhere`,
    `keysetOrderBy`, `toPage`.
@@ -316,19 +382,25 @@ probe logic itself, with no service, repository or store port in between.
     time and request id; every response carries the id in `X-Request-Id`.
 11. **Tests.** Unit tests live in `test/unit` and use no services. Fake the ports;
     `test/unit/support/http-app.ts` starts the real HTTP pipeline on a random port for controller
-    tests, `test/unit/support/fake-valkey.ts` stands in for the Valkey client, and
+    tests and `test/unit/support/http-client.ts` calls it (`cookieFor`, `caller`, `error`),
+    `test/unit/support/fake-valkey.ts` stands in for the Valkey client, and
     `test/unit/support/accounts.ts` wires the users and auth services over in-memory fakes
-    (`MemoryUsers` replaces the repository port). The images and listings tests keep their real
-    Prisma adapters instead, so their queries are tested too: `test/unit/support/listings.ts`
-    wires those services over `MemoryDatabase`, a stand-in for `PrismaService` whose tables are
-    `MemoryTable`s (`test/unit/support/memory-table.ts`). A `MemoryTable` answers the query
-    shapes those adapters send (filters, LIKE with escapes, ordering with nulls, keyset pages,
-    `select`/`include`, conditional `updateMany`) and throws on any shape it does not know; a
-    `$transaction` that throws restores its tables. What PostgreSQL itself decides (column types
-    and ranges, constraints and foreign keys, collations, row locks and isolation) is not
-    modelled, so unit tests cannot show it. Keep one Nest app open at a time in a test file:
-    nestjs-cls holds its plugin state in a process-wide singleton, so closing one app breaks
-    another that is still running.
+    (`MemoryUsers` replaces the repository port). The images, listings and item request tests
+    keep their real Prisma adapters instead, so their queries are tested too:
+    `test/unit/support/listings.ts` wires the images and listings services over `MemoryDatabase`
+    and `test/unit/support/requests.ts` the request services over `RequestDatabase`. Both extend
+    `MemoryPrisma` (`test/unit/support/memory-app.ts`), a stand-in for `PrismaService` whose
+    tables are `MemoryTable`s (`test/unit/support/memory-table.ts`), the audit log among them, and
+    whose `$transaction` restores its tables when it throws; `startMemoryApp` there runs
+    `@Transactional()` over it, and `principalOf` and `failure` serve the tests. A `MemoryTable`
+    answers the query shapes those adapters send (filters, LIKE with escapes, ordering with nulls,
+    keyset pages, `select`/`include`, `update` by id, conditional `updateMany` and
+    `updateManyAndReturn`, a declared `@updatedAt` column) and throws on any shape it does not
+    know; `RequestDatabase` also answers the request row lock without locking anything. What
+    PostgreSQL itself decides (column types and ranges, constraints and foreign keys, collations,
+    row locks and isolation) is not modelled, so unit tests cannot show it. Keep one Nest app open
+    at a time in a test file: nestjs-cls holds its plugin state in a process-wide singleton, so
+    closing one app breaks another that is still running.
 
 ## Database
 

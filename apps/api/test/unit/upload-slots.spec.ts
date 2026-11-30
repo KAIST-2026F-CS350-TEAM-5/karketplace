@@ -8,13 +8,11 @@
 import { request, type ClientRequest } from 'node:http';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { SESSION_COOKIE } from '@karketplace/contracts';
 import type { Request } from 'express';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditLogService } from '../../src/common/audit/audit-log.service.js';
 import { AuthGuard } from '../../src/modules/auth/auth.guard.js';
-import { JoseSessionTokens } from '../../src/modules/auth/session-token.js';
 import { ImageRepository } from '../../src/modules/images/image.repository.js';
 import {
 	ImageTranscoder,
@@ -25,13 +23,10 @@ import { PrismaImageRepository } from '../../src/modules/images/prisma-image.rep
 import type { DecodeOutcome } from '../../src/modules/images/images.policy.js';
 import { UploadSlots } from '../../src/modules/images/upload-slots.js';
 import type { UserRecord } from '../../src/modules/users/user.repository.js';
-import { startTestApp, testConfig, type TestApp } from './support/http-app.js';
-import {
-	listingFakes,
-	listingProviders,
-	memoryTransactionHost,
-	type ListingFakes
-} from './support/listings.js';
+import { startTestApp, type TestApp } from './support/http-app.js';
+import { cookieFor } from './support/http-client.js';
+import { listingFakes, listingProviders, type ListingFakes } from './support/listings.js';
+import { memoryTransactionHost } from './support/memory-app.js';
 
 /** Open by default; while closed, `pass()` waits until it opens. */
 class Gate {
@@ -107,7 +102,6 @@ const fakes: ListingFakes = listingFakes();
 const transcoder = new GatedTranscoder();
 const guard = new GatedGuard();
 const slots = new CountingSlots();
-const tokens = new JoseSessionTokens(testConfig());
 let api: TestApp;
 let kim: UserRecord;
 let park: UserRecord;
@@ -144,11 +138,6 @@ afterAll(async () => {
 beforeEach(() => {
 	fakes.storage.refuseWrites = false;
 });
-
-async function cookieFor(user: UserRecord): Promise<string> {
-	const { token } = await tokens.issue(user.id, user.tokenVersion);
-	return `${SESSION_COOKIE}=${token}`;
-}
 
 interface Answer {
 	status: number;

@@ -1,37 +1,8 @@
 import { parseServerEvent, type ServerEvent } from '@karketplace/contracts';
 
-type ConversationUpdate = Extract<
-	ServerEvent,
-	{
-		type:
-			| 'message.created'
-			| 'conversation.updated'
-			| 'transaction.updated'
-			| 'unread.changed'
-			| 'account.updated'
-			| 'session.revoked';
-	}
->;
-
-function readUpdate(frame: unknown): ConversationUpdate | null {
-	if (typeof frame !== 'string') return null;
-	const event = parseServerEvent(frame);
-	switch (event?.type) {
-		case 'message.created':
-		case 'conversation.updated':
-		case 'transaction.updated':
-		case 'unread.changed':
-		case 'account.updated':
-		case 'session.revoked':
-			return event;
-		default:
-			return null;
-	}
-}
-
-export function subscribeConversationUpdates(
+export function subscribeMarketplaceUpdates(
 	path: string,
-	onUpdate: (event: ConversationUpdate) => void,
+	onUpdate: (event: ServerEvent) => void,
 	refresh: () => void
 ) {
 	const url = new URL(path, location.origin);
@@ -50,7 +21,8 @@ export function subscribeConversationUpdates(
 			delay = 1000;
 		};
 		connection.onmessage = (message) => {
-			const event = readUpdate(message.data);
+			if (typeof message.data !== 'string') return;
+			const event = parseServerEvent(message.data);
 			if (event) onUpdate(event);
 		};
 		connection.onclose = () => {

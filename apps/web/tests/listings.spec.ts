@@ -276,6 +276,9 @@ test('FR-DISC-05/06: detail displays the listing, switches its photos and handle
 	await expect(page.getByText(book.description)).toBeVisible();
 	await expect(page.getByText(book.owner.displayName)).toBeVisible();
 	await expect(
+		page.getByText('Any payment and the item handover take place outside Karketplace.')
+	).toBeVisible();
+	await expect(
 		page.getByRole('region', { name: 'Listing details' }).getByText('₩12,000')
 	).toBeVisible();
 	await expect(

@@ -4,9 +4,6 @@ Routes compose the shared UI and supply navigation, selected states and action s
 application shell handles layout and menu interaction. Feature routes own session data, API calls
 and permissions.
 
-The initial controls and light theme are adapted from `karketplace_draft`, branch `impl/backend`
-at `7a0f24a`. Only the controls needed for this presentation foundation are included.
-
 | Location                    | Responsibility                                                  |
 | --------------------------- | --------------------------------------------------------------- |
 | `src/lib/styles/tokens.css` | Shared semantic colors and base corner radius                   |

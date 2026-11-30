@@ -1,4 +1,5 @@
 import type {
+	AppNotification,
 	ConversationDetail,
 	ConversationSummary,
 	CurrentUser,
@@ -14,11 +15,16 @@ import type {
 	ProposalInput,
 	PublicProfile,
 	RegisterInput,
+	Report,
+	ReportInput,
+	ReportStatus,
 	ResetPasswordInput,
+	RestrictionInput,
 	Result,
 	Review,
 	ReviewInput,
 	TransactionDetail,
+	UnreadCounts,
 	UploadedImage,
 	VerifyEmailInput
 } from '@karketplace/contracts';
@@ -85,6 +91,7 @@ export interface KarketplaceGateway {
 	replyToProposal(arrangementId: string, reply: ProposalReply): Promise<Result<TransactionDetail>>;
 	getTransaction(id: string, signal: AbortSignal): Promise<Result<TransactionDetail>>;
 	cancelTransaction(id: string): Promise<Result<TransactionDetail>>;
+	confirmTransactionCompletion(id: string): Promise<Result<TransactionDetail>>;
 	getMyActivity(signal: AbortSignal): Promise<Result<MyActivity>>;
 	createReview(transactionId: string, input: ReviewInput): Promise<Result<Review>>;
 	deleteReview(id: string): Promise<Result<null>>;
@@ -94,5 +101,23 @@ export interface KarketplaceGateway {
 		cursor: string | undefined,
 		signal: AbortSignal
 	): Promise<Result<PageEnvelope<Review>>>;
+	listNotifications(
+		cursor: string | undefined,
+		signal: AbortSignal
+	): Promise<Result<PageEnvelope<AppNotification>>>;
+	markNotificationRead(id: string): Promise<Result<null>>;
+	markAllNotificationsRead(): Promise<Result<null>>;
+	getUnreadCounts(signal: AbortSignal): Promise<Result<UnreadCounts>>;
+	createReport(input: ReportInput): Promise<Result<{ id: string }>>;
+	listReports(
+		status: ReportStatus | undefined,
+		cursor: string | undefined,
+		signal: AbortSignal
+	): Promise<Result<PageEnvelope<Report>>>;
+	getReport(id: string, signal: AbortSignal): Promise<Result<Report>>;
+	moderateRemoveContent(id: string, note: string): Promise<Result<Report>>;
+	moderateRestrict(id: string, input: RestrictionInput): Promise<Result<Report>>;
+	moderateLiftRestriction(id: string, restrictionId: string, note: string): Promise<Result<Report>>;
+	resolveReport(id: string, note: string): Promise<Result<Report>>;
 	dispose(): void;
 }

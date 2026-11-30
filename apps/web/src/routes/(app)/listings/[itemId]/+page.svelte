@@ -4,6 +4,7 @@
 	import { parseListingSearch, withListingSearch } from '#lib/client/listing-search.ts';
 	import { createQuery } from '#lib/client/query.svelte.ts';
 	import DesignIcon from '#lib/components/app/design-icon.svelte';
+	import ExchangeGuidance from '#lib/components/app/exchange-guidance.svelte';
 	import { marketAge } from '#lib/components/app/market-age.ts';
 	import PageHeader from '#lib/components/app/page-header.svelte';
 	import PageSkeleton from '#lib/components/app/page-skeleton.svelte';
@@ -18,6 +19,7 @@
 	import ListingGallery from '#lib/components/listings/listing-gallery.svelte';
 	import ListingOwnerActions from '#lib/components/listings/listing-owner-actions.svelte';
 	import ListingStatus from '#lib/components/listings/listing-status.svelte';
+	import ReportDialog from '#lib/components/reports/report-dialog.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
 	import { AlertIcon, ShoppingBagIcon } from '#lib/icons.ts';
@@ -64,14 +66,27 @@
 				>{back.label}</a
 			>
 		</div>
-		<div class="flex items-center gap-3 border-b px-5 py-3">
+		<div class="flex flex-wrap items-center gap-3 border-b px-5 py-3">
 			<DesignIcon name="avatar" />
 			<div class="min-w-0">
-				<p class="font-semibold wrap-anywhere">{item.owner.displayName}</p>
+				<a
+					class="block font-semibold wrap-anywhere hover:underline"
+					href={resolve('/(app)/users/[userId]', { userId: item.owner.id })}
+					>{item.owner.displayName}</a
+				>
 				<time datetime={item.createdAt} class="text-sm text-muted-foreground"
 					>{marketAge(item.createdAt)}</time
 				>
 			</div>
+			{#if session.status === 'authenticated' && session.user.id !== item.owner.id && item.status !== 'REMOVED'}
+				<div class="ml-auto">
+					{#key item.id}<ReportDialog
+							targetType="LISTING"
+							targetId={item.id}
+							targetLabel={item.title}
+						/>{/key}
+				</div>
+			{/if}
 		</div>
 		<div class="min-w-0 space-y-4 p-5">
 			<div class="space-y-2">
@@ -105,6 +120,7 @@
 					<ListingOwnerActions listing={item} {search} />
 				{/key}
 			{:else if item.status === 'AVAILABLE'}
+				<ExchangeGuidance />
 				{#key item.id}
 					<OpenListingConversation
 						listingId={item.id}

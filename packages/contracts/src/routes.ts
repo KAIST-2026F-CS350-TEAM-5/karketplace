@@ -27,21 +27,31 @@
  */
 import type * as v from 'valibot';
 import type {
+	AppNotification,
 	CurrentUser,
+	Id,
 	MyActivity,
 	PublicProfile,
+	Report,
 	Review,
-	TransactionDetail
+	TransactionDetail,
+	UnreadCounts
 } from './domain.ts';
 import type { ServerErrorCode } from './errors.ts';
 import { API_PREFIX, type ErrorBody } from './http.ts';
 import {
 	EmailSchema,
+	LiftRestrictionSchema,
 	LoginSchema,
 	PageQuerySchema,
 	ProposalSchema,
 	RegisterSchema,
+	RemoveContentSchema,
+	ReportListQuerySchema,
+	ReportSchema,
 	ResetPasswordSchema,
+	ResolveReportSchema,
+	RestrictionSchema,
 	ReviewSchema,
 	VerifyEmailSchema,
 	toFieldErrors,
@@ -380,6 +390,15 @@ export const routes = {
 		etag: true,
 		errors: ['NOT_FOUND', 'CONFLICT']
 	}),
+	confirmTransactionCompletion: route<TransactionDetail>()({
+		method: 'PUT',
+		path: '/transactions/:id/completion-confirmations/me',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		etag: true,
+		errors: ['NOT_FOUND', 'FORBIDDEN', 'RESTRICTED', 'CONFLICT']
+	}),
 	getMyActivity: route<MyActivity>()({
 		method: 'GET',
 		path: '/me/activity',
@@ -432,6 +451,108 @@ export const routes = {
 		response: 'data',
 		etag: true,
 		errors: ['NOT_FOUND']
+	}),
+	listNotifications: route<AppNotification>()({
+		method: 'GET',
+		path: '/notifications',
+		auth: 'user',
+		status: 200,
+		response: 'page',
+		query: PageQuerySchema,
+		validation: { message: 'Check the list options.', fieldErrors: false },
+		errors: ['VALIDATION']
+	}),
+	markNotificationRead: route<null>()({
+		method: 'PUT',
+		path: '/notifications/:id/read',
+		auth: 'user',
+		status: 204,
+		response: 'none',
+		errors: ['NOT_FOUND']
+	}),
+	markAllNotificationsRead: route<null>()({
+		method: 'POST',
+		path: '/notifications/read-all',
+		auth: 'user',
+		status: 204,
+		response: 'none',
+		errors: []
+	}),
+	getUnreadCounts: route<UnreadCounts>()({
+		method: 'GET',
+		path: '/me/unread-counts',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		errors: []
+	}),
+	createReport: route<{ id: Id }>()({
+		method: 'POST',
+		path: '/reports',
+		auth: 'user',
+		status: 201,
+		response: 'data',
+		body: ReportSchema,
+		validation: { message: 'Check the report.', fieldErrors: true },
+		errors: ['VALIDATION', 'RESTRICTED', 'NOT_FOUND', 'CONFLICT']
+	}),
+	listReports: route<Report>()({
+		method: 'GET',
+		path: '/admin/reports',
+		auth: 'admin',
+		status: 200,
+		response: 'page',
+		query: ReportListQuerySchema,
+		validation: { message: 'Check the list options.', fieldErrors: false },
+		errors: ['VALIDATION', 'FORBIDDEN']
+	}),
+	getReport: route<Report>()({
+		method: 'GET',
+		path: '/admin/reports/:id',
+		auth: 'admin',
+		status: 200,
+		response: 'data',
+		errors: ['FORBIDDEN', 'NOT_FOUND']
+	}),
+	moderateRemoveContent: route<Report>()({
+		method: 'POST',
+		path: '/admin/reports/:id/remove-content',
+		auth: 'admin',
+		status: 200,
+		response: 'data',
+		body: RemoveContentSchema,
+		validation: { message: 'Add a short note for the record.', fieldErrors: true },
+		errors: ['VALIDATION', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT']
+	}),
+	moderateRestrict: route<Report>()({
+		method: 'POST',
+		path: '/admin/reports/:id/restrictions',
+		auth: 'admin',
+		status: 200,
+		response: 'data',
+		body: RestrictionSchema,
+		validation: { message: CHECK_FIELDS, fieldErrors: true },
+		errors: ['VALIDATION', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT']
+	}),
+	moderateLiftRestriction: route<Report>()({
+		method: 'POST',
+		path: '/admin/reports/:reportId/restrictions/:restrictionId/lift',
+		auth: 'admin',
+		status: 200,
+		response: 'data',
+		body: LiftRestrictionSchema,
+		validation: { message: CHECK_FIELDS, fieldErrors: true },
+		errors: ['VALIDATION', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT']
+	}),
+	resolveReport: route<Report>()({
+		method: 'POST',
+		path: '/admin/reports/:id/resolve',
+		auth: 'admin',
+		status: 200,
+		response: 'data',
+		body: ResolveReportSchema,
+		validation: { message: 'Add a resolution note.', fieldErrors: true },
+		errors: ['VALIDATION', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT']
 	})
 } as const;
 
@@ -439,6 +560,8 @@ export type Routes = typeof routes;
 export type RouteName = keyof Routes;
 export type ProposalInput = RouteBodyInput<Routes['proposeExchange']>;
 export type ReviewInput = RouteBodyInput<Routes['createReview']>;
+export type ReportInput = RouteBodyInput<Routes['createReport']>;
+export type RestrictionInput = RouteBodyInput<Routes['moderateRestrict']>;
 
 /* ------------------------------------------------------------------ helpers */
 

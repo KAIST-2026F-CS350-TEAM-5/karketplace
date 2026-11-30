@@ -133,7 +133,7 @@
 			</div>
 		</details>
 		<div class="flex flex-wrap items-center gap-2">
-			<button type="submit" class="sr-only focus:not-sr-only">Search</button>
+			<Button type="submit" variant="secondary" class="rounded-full">Search</Button>
 			{#if Object.values(applied).some((value) => value !== undefined)}
 				<Button href={resolve('/(app)/listings')} variant="ghost">Reset filters</Button>
 			{/if}

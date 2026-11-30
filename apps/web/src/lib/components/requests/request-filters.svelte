@@ -76,7 +76,7 @@
 			value={applied.sort ?? 'newest'}
 		/>
 		<div class="flex flex-wrap items-center gap-2 self-end">
-			<button type="submit" class="sr-only focus:not-sr-only">Search</button>
+			<Button type="submit" variant="secondary" class="rounded-full">Search</Button>
 			{#if Object.values(applied).some((value) => value !== undefined)}
 				<Button href={resolve('/(app)/requests')} variant="ghost">Reset filters</Button>
 			{/if}

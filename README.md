@@ -79,6 +79,8 @@ account an administrator, run `docker compose exec api npm run admin:grant -- <e
 the volumes. To run the API on the host against the stack's services instead, see the
 [API README](apps/api/README.md#run).
 
+To put the same stack on a single-node k3s server, follow [`deploy/k3s`](deploy/k3s/README.md).
+
 ## Documents
 
 | Document                                      | Location                          |

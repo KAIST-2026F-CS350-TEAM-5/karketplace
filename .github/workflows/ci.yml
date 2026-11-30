@@ -139,3 +139,31 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down -v
+
+  k3s:
+    name: k3s manifests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # kubectl comes with the runner image. secret.yaml is not in git, so the example stands in for
+      # it. A warning fails the step too.
+      - name: Render the manifests
+        run: |
+          cp deploy/k3s/secret.example.yaml deploy/k3s/secret.yaml
+          if ! kubectl kustomize deploy/k3s > "$RUNNER_TEMP/k3s.yaml" 2> "$RUNNER_TEMP/kustomize.log" \
+            || [ -s "$RUNNER_TEMP/kustomize.log" ]; then
+            cat "$RUNNER_TEMP/kustomize.log"
+            exit 1
+          fi
+          grep '^kind:' "$RUNNER_TEMP/k3s.yaml" | sort | uniq -c
+      # kubeconform pinned by digest; schemas for Kubernetes 1.37.2, the k3s release that
+      # deploy/k3s/README.md names, read from a pinned commit of the schema repository. Raise the
+      # version here together with the one in that README.
+      - name: Check the manifests against the Kubernetes schemas
+        run: >-
+          docker run --rm -v "$RUNNER_TEMP/k3s.yaml:/k3s.yaml:ro"
+          ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
+          -strict -summary -kubernetes-version 1.37.2
+          -schema-location 'https://raw.githubusercontent.com/yannh/kubernetes-json-schema/e62c03bd5a52fd34ff6ac28d083e2a300e0ae7c1/{{.NormalizedKubernetesVersion}}-standalone{{.StrictSuffix}}/{{.ResourceKind}}{{.KindSuffix}}.json'
+          /k3s.yaml

@@ -1,0 +1,220 @@
+# Karketplace API (compose services `migrate` + `api`), same image: NestJS on 3001, REST under
+# /api/v1 and the WebSocket at /ws.
+#
+# Migrations: the init container `migrate` runs the same command as compose's `migrate` service,
+# `prisma migrate deploy`, from the same image before the API container starts, so a pod never
+# serves an unmigrated schema. It is a no-op when the schema is current; if it fails (for example
+# while Postgres is still starting), the pod stays in Init and the kubelet retries it with back-off.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/part-of: karketplace
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: api
+  ports:
+    - name: http
+      port: 3001
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  labels:
+    app.kubernetes.io/name: api
+    app.kubernetes.io/part-of: karketplace
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: api
+        app.kubernetes.io/part-of: karketplace
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        # The image's `node` user.
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: localhost/karketplace-api:local
+          # Imported into k3s, never pulled (README.md), like compose's `pull_policy: never`.
+          imagePullPolicy: Never
+          # Working directory /app (the image's): reads prisma.config.ts and prisma/migrations.
+          command: ['node', 'node_modules/prisma/build/index.js', 'migrate', 'deploy']
+          # Only what the migration reads: DATABASE_URL, built from the three POSTGRES_* values
+          # as compose builds it from .env.
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: karketplace-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: POSTGRES_DB
+            - name: DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      containers:
+        - name: api
+          image: localhost/karketplace-api:local
+          imagePullPolicy: Never
+          # The image's command, `node dist/main.js`, as in compose.
+          ports:
+            - name: http
+              containerPort: 3001
+          env:
+            # Not read by the API: DATABASE_URL below is built from them, as in the init container.
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: karketplace-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: POSTGRES_DB
+            # The API's settings, in the order of compose's `x-api-environment`.
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: '3001'
+            - name: LOG_FORMAT
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: LOG_FORMAT
+            # Only the Ingress sends the API outside traffic, and Traefik drops any X-Forwarded-For
+            # a client sends and sets its own, so the header holds the address Traefik saw, which
+            # the rate limits key on (README.md, "Client addresses").
+            - name: TRUST_PROXY
+              value: 'true'
+            - name: DATABASE_URL
+              value: postgresql://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
+            - name: VALKEY_URL
+              value: redis://valkey:6379
+            - name: S3_ENDPOINT
+              value: http://rustfs:9000
+            - name: S3_REGION
+              value: us-east-1
+            - name: S3_BUCKET
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: S3_BUCKET
+            - name: S3_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: karketplace-secrets
+                  key: S3_ACCESS_KEY
+            - name: S3_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: karketplace-secrets
+                  key: S3_SECRET_KEY
+            - name: JWE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: karketplace-secrets
+                  key: JWE_SECRET
+            # The one public origin; unlike compose, no web dev server origin is added.
+            - name: APP_ORIGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: APP_ORIGIN
+            - name: COOKIE_SECURE
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: COOKIE_SECURE
+            - name: EMAIL_SENDER
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: EMAIL_SENDER
+            - name: RESEND_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: karketplace-secrets
+                  key: RESEND_API_KEY
+            - name: EMAIL_FROM
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: EMAIL_FROM
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          # The compose health check: 200 only when PostgreSQL, Valkey and RustFS all answer.
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          # Liveness checks only that the process accepts connections: the health route also fails
+          # while a data service is down, and restarting the API would not fix that.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+      volumes:
+        - name: tmp
+          emptyDir: {}

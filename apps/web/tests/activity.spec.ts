@@ -165,7 +165,7 @@ test('FR-TRANS-04/06: browse personal activity and confirm a cancellation', asyn
 	await expect(page.getByRole('list', { name: 'Transaction history' })).toContainText('Canceled');
 });
 
-test('FR-TRANS-03/FR-REV-01: confirm a handover and open reviews after completion', async ({
+test('FR-TRANS-03/FR-REV-01: confirm a handover and open reviews after completion @compatibility', async ({
 	page,
 	context,
 	baseURL

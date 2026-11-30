@@ -35,10 +35,12 @@ jobs:
         run: pnpm --filter '!@karketplace/api' build
       - name: Check HTTP contracts and transport
         run: pnpm test:unit
-      - name: Install Chromium
-        run: pnpm --filter @karketplace/web exec playwright install --with-deps chromium
+      - name: Install test browsers
+        run: pnpm --filter @karketplace/web exec playwright install --with-deps chromium firefox chrome msedge
       - name: Check shared UI behavior
         run: pnpm --filter @karketplace/web test:e2e
+      - name: Check browser compatibility
+        run: pnpm --filter @karketplace/web test:browsers
       - name: Upload browser report and screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

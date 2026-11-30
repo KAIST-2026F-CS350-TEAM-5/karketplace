@@ -160,7 +160,7 @@ test('FR-REQ-01/03: a guest is directed to sign-in with the request page as the 
 	expect(server.searches).toHaveLength(0);
 });
 
-test('FR-REQ-03/09: requests use API filters, order and cursor and retain the search on return', async ({
+test('FR-REQ-03/09: requests use API filters, order and cursor and retain the search on return @compatibility', async ({
 	page,
 	context,
 	baseURL

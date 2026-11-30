@@ -56,7 +56,7 @@ const initialThread: ConversationDetail = {
 	canStartExchange: true
 };
 
-test('FR-MSG-01–06: read, retry, live delivery, reconnect and thread closure', async ({
+test('FR-MSG-01–06: read, retry, live delivery, reconnect and thread closure @compatibility', async ({
 	page,
 	context,
 	baseURL

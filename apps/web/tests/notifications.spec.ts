@@ -21,7 +21,7 @@ const arrangement: AppNotification = {
 	readAt: null
 };
 
-test('FR-MSG-04 and FR-EX-04: browse the inbox, open an alert and refresh unread badges', async ({
+test('FR-MSG-04 and FR-EX-04: browse the inbox, open an alert and refresh unread badges @compatibility', async ({
 	page,
 	context,
 	baseURL

@@ -15,6 +15,7 @@
 	import PageHeader from '#lib/components/app/page-header.svelte';
 	import PageSkeleton from '#lib/components/app/page-skeleton.svelte';
 	import StatePanel from '#lib/components/app/state-panel.svelte';
+	import ReportDialog from '#lib/components/reports/report-dialog.svelte';
 	import RequestOwnerActions from '#lib/components/requests/request-owner-actions.svelte';
 	import RequestResponse from '#lib/components/requests/request-response.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.ts';
@@ -68,9 +69,22 @@
 				>{/snippet}
 		</PageHeader>
 		<div class="space-y-5">
-			<div class="flex items-center gap-3 border-b pb-3">
+			<div class="flex flex-wrap items-center gap-3 border-b pb-3">
 				<DesignIcon name="avatar" />
-				<p class="font-semibold wrap-anywhere">{item.requester.displayName}</p>
+				<a
+					class="min-w-0 font-semibold wrap-anywhere hover:underline"
+					href={resolve('/(app)/users/[userId]', { userId: item.requester.id })}
+					>{item.requester.displayName}</a
+				>
+				{#if user && !isOwner && item.status !== 'REMOVED'}
+					<div class="ml-auto">
+						{#key item.id}<ReportDialog
+								targetType="REQUEST"
+								targetId={item.id}
+								targetLabel={requestTitle(item)}
+							/>{/key}
+					</div>
+				{/if}
 			</div>
 			<p class="leading-relaxed wrap-anywhere whitespace-pre-line">{item.description}</p>
 			<dl class="grid grid-cols-2 gap-4 rounded-xl bg-muted p-4 text-sm">

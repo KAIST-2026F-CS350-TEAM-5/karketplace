@@ -28,8 +28,10 @@
 import type * as v from 'valibot';
 import type {
 	AppNotification,
+	Id,
 	MyActivity,
 	PublicProfile,
+	Report,
 	Review,
 	TransactionDetail,
 	UnreadCounts
@@ -37,8 +39,14 @@ import type {
 import type { ServerErrorCode } from './errors.ts';
 import { API_PREFIX, type ErrorBody } from './http.ts';
 import {
+	LiftRestrictionSchema,
 	PageQuerySchema,
 	ProposalSchema,
+	RemoveContentSchema,
+	ReportListQuerySchema,
+	ReportSchema,
+	ResolveReportSchema,
+	RestrictionSchema,
 	ReviewSchema,
 	toFieldErrors,
 	type IssueLike
@@ -299,6 +307,74 @@ export const routes = {
 		status: 200,
 		response: 'data',
 		errors: []
+	}),
+	createReport: route<{ id: Id }>()({
+		method: 'POST',
+		path: '/reports',
+		auth: 'user',
+		status: 201,
+		response: 'data',
+		body: ReportSchema,
+		validation: { message: 'Check the report.', fieldErrors: true },
+		errors: ['VALIDATION', 'RESTRICTED', 'NOT_FOUND', 'CONFLICT']
+	}),
+	listReports: route<Report>()({
+		method: 'GET',
+		path: '/admin/reports',
+		auth: 'admin',
+		status: 200,
+		response: 'page',
+		query: ReportListQuerySchema,
+		validation: { message: 'Check the list options.', fieldErrors: false },
+		errors: ['VALIDATION', 'FORBIDDEN']
+	}),
+	getReport: route<Report>()({
+		method: 'GET',
+		path: '/admin/reports/:id',
+		auth: 'admin',
+		status: 200,
+		response: 'data',
+		errors: ['FORBIDDEN', 'NOT_FOUND']
+	}),
+	moderateRemoveContent: route<Report>()({
+		method: 'POST',
+		path: '/admin/reports/:id/remove-content',
+		auth: 'admin',
+		status: 200,
+		response: 'data',
+		body: RemoveContentSchema,
+		validation: { message: 'Add a short note for the record.', fieldErrors: true },
+		errors: ['VALIDATION', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT']
+	}),
+	moderateRestrict: route<Report>()({
+		method: 'POST',
+		path: '/admin/reports/:id/restrictions',
+		auth: 'admin',
+		status: 200,
+		response: 'data',
+		body: RestrictionSchema,
+		validation: { message: CHECK_FIELDS, fieldErrors: true },
+		errors: ['VALIDATION', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT']
+	}),
+	moderateLiftRestriction: route<Report>()({
+		method: 'POST',
+		path: '/admin/reports/:reportId/restrictions/:restrictionId/lift',
+		auth: 'admin',
+		status: 200,
+		response: 'data',
+		body: LiftRestrictionSchema,
+		validation: { message: CHECK_FIELDS, fieldErrors: true },
+		errors: ['VALIDATION', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT']
+	}),
+	resolveReport: route<Report>()({
+		method: 'POST',
+		path: '/admin/reports/:id/resolve',
+		auth: 'admin',
+		status: 200,
+		response: 'data',
+		body: ResolveReportSchema,
+		validation: { message: 'Add a resolution note.', fieldErrors: true },
+		errors: ['VALIDATION', 'FORBIDDEN', 'NOT_FOUND', 'CONFLICT']
 	})
 } as const;
 
@@ -306,6 +382,8 @@ export type Routes = typeof routes;
 export type RouteName = keyof Routes;
 export type ProposalInput = RouteBodyInput<Routes['proposeExchange']>;
 export type ReviewInput = RouteBodyInput<Routes['createReview']>;
+export type ReportInput = RouteBodyInput<Routes['createReport']>;
+export type RestrictionInput = RouteBodyInput<Routes['moderateRestrict']>;
 
 /* ------------------------------------------------------------------ helpers */
 

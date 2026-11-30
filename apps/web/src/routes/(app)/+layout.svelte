@@ -13,7 +13,7 @@
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
 	import { subscribeMarketplaceUpdates } from '#lib/gateway/marketplace-updates.ts';
-	import { BellIcon, ShoppingBagIcon } from '#lib/icons.ts';
+	import { AlertIcon, BellIcon, ShoppingBagIcon } from '#lib/icons.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -62,7 +62,18 @@
 			designIcon: 'profile',
 			href: resolve('/(app)/account'),
 			current: page.route.id === '/(app)/account' || inActivity
-		}
+		},
+		...(session.status === 'authenticated' && session.user.role === 'ADMIN'
+			? [
+					{
+						label: 'Reports',
+						designIcon: 'profile' as const,
+						href: resolve('/(app)/admin/reports'),
+						icon: AlertIcon,
+						current: page.route.id?.startsWith('/(app)/admin/reports') ?? false
+					}
+				]
+			: [])
 	]);
 	const signIn = $derived(
 		withAuthReturn(resolve('/(auth)/login'), page.url.pathname + page.url.search + page.url.hash)
@@ -81,12 +92,14 @@
 		const activity = [QUERY_ROOT, account, 'activity'];
 		const notifications = [QUERY_ROOT, account, 'notifications'];
 		const counts = [QUERY_ROOT, account, 'unread-counts'];
+		const reports = [QUERY_ROOT, account, 'reports'];
 		const refresh = () => {
 			void client.invalidateQueries({ queryKey: conversations });
 			void client.invalidateQueries({ queryKey: transactions });
 			void client.invalidateQueries({ queryKey: activity });
 			void client.invalidateQueries({ queryKey: notifications });
 			void client.invalidateQueries({ queryKey: counts });
+			void client.invalidateQueries({ queryKey: reports });
 		};
 		return subscribeMarketplaceUpdates(
 			untrack(() => resolve('/').replace(/\/$/, '') + '/ws'),
@@ -107,6 +120,7 @@
 					void client.invalidateQueries({ queryKey: [...transactions, event.transactionId] });
 					void client.invalidateQueries({ queryKey: activity });
 				}
+				if (event.type === 'report.updated') void client.invalidateQueries({ queryKey: reports });
 				if (event.type === 'notification.created' || event.type === 'unread.changed')
 					void client.invalidateQueries({ queryKey: notifications });
 				if (

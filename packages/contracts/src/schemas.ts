@@ -12,9 +12,16 @@
  */
 import * as v from 'valibot';
 import {
+	REPORT_REASONS,
+	REPORT_STATUSES,
+	REPORT_TARGET_TYPES,
+	RESTRICTION_SCOPES
+} from './domain.ts';
+import {
 	CURSOR_MAX,
 	EMAIL_MAX,
 	KAIST_EMAIL_PATTERN,
+	MODERATION_NOTE_MAX,
 	NAME_MAX,
 	NAME_MIN,
 	PAGE_LIMIT_DEFAULT,
@@ -23,6 +30,9 @@ import {
 	PASSWORD_MIN,
 	PROPOSAL_LOCATION_MAX,
 	PROPOSAL_NOTE_MAX,
+	REPORT_DETAILS_MAX,
+	RESTRICTION_DURATION_MAX_DAYS,
+	RESTRICTION_REASON_MAX,
 	REVIEW_COMMENT_MAX,
 	REVIEW_RATING_MAX,
 	REVIEW_RATING_MIN,
@@ -102,6 +112,11 @@ export const PageQuerySchema = v.object({
 			v.maxLength(CURSOR_MAX, 'This page link is not valid.')
 		)
 	)
+});
+
+export const ReportListQuerySchema = v.object({
+	...PageQuerySchema.entries,
+	status: v.optional(v.picklist(REPORT_STATUSES, 'Choose a report status.'))
 });
 
 /* ------------------------------------------------------------------ authentication */
@@ -223,4 +238,59 @@ export const ReviewSchema = v.object({
 		v.maxValue(REVIEW_RATING_MAX, CHOOSE_RATING)
 	),
 	comment: optionalText(REVIEW_COMMENT_MAX, 'The comment is too long.')
+});
+
+const requiredText = (max: number, required: string, tooLong: string) =>
+	v.pipe(v.string(required), v.trim(), v.nonEmpty(required), v.maxLength(max, tooLong));
+
+export const ReportSchema = v.pipe(
+	v.object({
+		targetType: v.picklist(REPORT_TARGET_TYPES, 'Choose what to report.'),
+		targetId: v.pipe(v.string(), v.nonEmpty('Choose what to report.')),
+		reason: v.picklist(REPORT_REASONS, 'Choose a reason.'),
+		details: optionalText(REPORT_DETAILS_MAX, 'The details are too long.')
+	}),
+	v.forward(
+		v.partialCheck(
+			[['reason'], ['details']],
+			(input) => input.reason !== 'OTHER' || input.details !== null,
+			'Tell us briefly what is wrong.'
+		),
+		['details']
+	)
+);
+
+export const RemoveContentSchema = v.object({
+	note: requiredText(MODERATION_NOTE_MAX, 'Add a note.', 'The note is too long.')
+});
+
+export const ResolveReportSchema = v.object({
+	note: requiredText(MODERATION_NOTE_MAX, 'Add a resolution note.', 'The note is too long.')
+});
+
+export const LiftRestrictionSchema = v.object({
+	note: v.optional(
+		v.pipe(v.string(), v.trim(), v.maxLength(MODERATION_NOTE_MAX, 'The note is too long.')),
+		''
+	)
+});
+
+const durationMessage = 'Choose a duration.';
+export const RestrictionSchema = v.object({
+	userId: v.pipe(v.string(), v.nonEmpty('Choose the account to restrict.')),
+	scope: v.picklist(RESTRICTION_SCOPES, 'Choose what to restrict.'),
+	durationDays: v.nullish(
+		v.pipe(
+			v.number(durationMessage),
+			v.integer(durationMessage),
+			v.minValue(1, durationMessage),
+			v.maxValue(RESTRICTION_DURATION_MAX_DAYS, durationMessage)
+		),
+		null
+	),
+	reason: requiredText(
+		RESTRICTION_REASON_MAX,
+		'Give the reason the student will see.',
+		'The reason is too long.'
+	)
 });

@@ -267,6 +267,7 @@ test('FR-REQ-04/07: a non-owner can send a private response and retains the mess
 	await expect(page.getByRole('link', { name: 'Edit request' })).toHaveCount(0);
 	const message = page.getByLabel('Message', { exact: true });
 	const send = page.getByRole('button', { name: 'Send response' });
+	await expect(message).toHaveAccessibleDescription(/Keep passwords and private contact details/);
 	await send.click();
 	await expect(message).toBeFocused();
 	expect(server.responseAttempts).toBe(0);

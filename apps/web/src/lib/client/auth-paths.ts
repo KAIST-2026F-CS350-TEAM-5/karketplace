@@ -16,15 +16,20 @@ export function withAuthReturn(path: ResolvedPathname, next: string | null): Res
 	return target ? ((path + '?' + new URLSearchParams({ next: target })) as ResolvedPathname) : path;
 }
 
+export async function localAppDestination(
+	origin: string,
+	value: string | null
+): Promise<URL | null> {
+	const next = safeReturnPath(value);
+	if (!next) return null;
+	const target = new URL(next, origin);
+	const route = await match(target);
+	return route?.id.startsWith('/(app)/') ? target : null;
+}
+
 export async function signedInDestination(
 	origin: string,
 	value: string | null
 ): Promise<URL | ResolvedPathname> {
-	const next = safeReturnPath(value);
-	if (next) {
-		const target = new URL(next, origin);
-		const route = await match(target);
-		if (route?.id.startsWith('/(app)/')) return target;
-	}
-	return resolve('/(app)/account');
+	return (await localAppDestination(origin, value)) ?? resolve('/(app)/account');
 }

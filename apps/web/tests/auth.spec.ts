@@ -26,7 +26,7 @@ const deny = (
 const sessionCookie = `${SESSION_COOKIE}=auth-fixture; Path=/; HttpOnly; SameSite=Lax`;
 const signedOutCookie = `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 
-/** Browser-side test double for the draft endpoints. Protected reads still require the cookie. */
+/** Browser-side fixture for authentication. Protected reads require the session cookie. */
 async function mockApi(context: BrowserContext, registered = true) {
 	const state = {
 		registered,

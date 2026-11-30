@@ -3,7 +3,7 @@
  * handshake. A token authenticates only when it decrypts and is unexpired, its `jti` is not on the
  * blacklist, the user exists, is ACTIVE and verified, and its `ver` equals the user's current
  * `tokenVersion`. Cost per request: one user lookup by primary key and one Valkey EXISTS, in
- * parallel.
+ * parallel. While Valkey is down, an indexed audit-log lookup takes the place of the EXISTS.
  */
 import { Injectable, Logger } from '@nestjs/common';
 import type { CurrentUser } from '@karketplace/contracts';
@@ -40,7 +40,8 @@ export class SessionService {
 
 	/**
 	 * The session a token stands for, or `null`. When the blacklist cannot be read (Valkey down),
-	 * the PostgreSQL checks alone decide and a warning is logged; database failures throw (→ 500).
+	 * the sign-out records in PostgreSQL decide instead and a warning is logged; database failures
+	 * throw (→ 500).
 	 */
 	async authenticate(token: string | null): Promise<SessionInfo | null> {
 		if (!token) return null;
@@ -78,15 +79,18 @@ export class SessionService {
 		await this.recordLogout(session);
 	}
 
-	/** A signed-out token stays usable while Valkey is down; `tokenVersion` still ends them all. */
+	/**
+	 * Whether the token was signed out. The Valkey blacklist answers; while it cannot be read, the
+	 * `auth.logout` entry that every sign-out also writes to the audit log answers (SDD 5.7.1).
+	 */
 	private async isRevoked(jti: string): Promise<boolean> {
 		try {
 			return await this.blacklist.isRevoked(jti);
 		} catch (error) {
 			this.logger.warn(
-				`Token blacklist unavailable, checking the session in the database only: ${(error as Error).message}`
+				`Token blacklist unavailable, checking the sign-out records in the database: ${(error as Error).message}`
 			);
-			return false;
+			return this.audit.hasEntry({ action: 'auth.logout', targetType: 'Session', targetId: jti });
 		}
 	}
 

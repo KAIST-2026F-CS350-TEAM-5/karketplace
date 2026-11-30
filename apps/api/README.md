@@ -91,10 +91,11 @@ it is never renewed. Every request that reads a session decrypts the token, chec
 not on the Valkey blacklist (sign-out puts it there until the token would have expired), that the
 account is active and verified, and that `tokenVersion` still matches (a password reset raises
 it). A new `JWE_SECRET` ends every session and every outstanding code, whose stored hash is keyed
-from it. While Valkey cannot be reached, the blacklist check is skipped with a warning in the log
-and the database checks decide alone: a token signed out on one device stays usable until Valkey
-is back, while a password reset still ends every session. The `/auth/*` routes, which all use
-Valkey (rate limits, codes, the blacklist), answer an error meanwhile.
+from it. Every sign-out is also recorded in PostgreSQL, as an `auth.logout` audit entry for the
+token id. While Valkey cannot be reached, that record takes the place of the blacklist, with a
+warning in the log, so a signed-out token stays refused and a password reset still ends every
+session. The `/auth/*` routes, which all use Valkey (rate limits, codes, the blacklist), answer an
+error meanwhile.
 
 ## Scripts
 

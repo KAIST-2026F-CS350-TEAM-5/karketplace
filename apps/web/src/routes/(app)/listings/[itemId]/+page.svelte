@@ -4,6 +4,7 @@
 	import { parseListingSearch, withListingSearch } from '#lib/client/listing-search.ts';
 	import { createQuery } from '#lib/client/query.svelte.ts';
 	import DesignIcon from '#lib/components/app/design-icon.svelte';
+	import Icon from '#lib/components/app/icon.svelte';
 	import ExchangeGuidance from '#lib/components/app/exchange-guidance.svelte';
 	import { marketAge } from '#lib/components/app/market-age.ts';
 	import PageHeader from '#lib/components/app/page-header.svelte';
@@ -22,7 +23,7 @@
 	import ReportDialog from '#lib/components/reports/report-dialog.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
-	import { AlertIcon, ShoppingBagIcon } from '#lib/icons.ts';
+	import { AlertIcon, ShoppingBagIcon, XMarkIcon } from '#lib/icons.ts';
 
 	const gateway = useGateway();
 	const id = $derived(page.params.itemId ?? '');
@@ -62,9 +63,12 @@
 			{#key item.id}<ListingGallery images={item.images} title={item.title} />{/key}
 			<a
 				href={back.href}
-				class="absolute top-3 left-3 inline-flex min-h-10 items-center rounded-full bg-background px-3 text-sm font-semibold shadow-sm"
-				>{back.label}</a
+				aria-label={back.label}
+				title={back.label}
+				class="absolute top-3 left-3 inline-flex size-8 items-center justify-center rounded-full bg-white text-black shadow-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
 			>
+				<Icon icon={XMarkIcon} class="size-4" />
+			</a>
 		</div>
 		<div class="flex flex-wrap items-center gap-3 border-b px-5 py-3">
 			<DesignIcon name="avatar" />

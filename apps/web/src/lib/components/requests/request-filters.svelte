@@ -4,7 +4,6 @@
 	import { SEARCH_QUERY_MAX, type RequestSearch, type RequestSort } from '@karketplace/contracts';
 	import { parseRequestSearch } from '#lib/client/request-board.ts';
 	import { withSearchParams } from '#lib/client/search-params.ts';
-	import DesignIcon from '#lib/components/app/design-icon.svelte';
 	import FormField from '#lib/components/app/form-field.svelte';
 	import { CATEGORY_LABELS, CONDITION_LABELS } from '#lib/components/app/item-labels.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
@@ -48,7 +47,7 @@
 				value={applied.q ?? ''}
 				maxlength={SEARCH_QUERY_MAX}
 				placeholder="Search by title or description"
-				class="h-12 rounded-full border-field-border bg-background px-4"
+				class="h-12 rounded-full border-0 bg-background px-4"
 			/>
 		{/snippet}
 	</FormField>
@@ -77,9 +76,7 @@
 			value={applied.sort ?? 'newest'}
 		/>
 		<div class="flex flex-wrap items-center gap-2 self-end">
-			<button type="submit" aria-label="Search" class="shrink-0 rounded-full"
-				><DesignIcon name="search" /></button
-			>
+			<button type="submit" class="sr-only focus:not-sr-only">Search</button>
 			{#if Object.values(applied).some((value) => value !== undefined)}
 				<Button href={resolve('/(app)/requests')} variant="ghost">Reset filters</Button>
 			{/if}

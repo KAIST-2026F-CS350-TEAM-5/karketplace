@@ -78,7 +78,7 @@
 				value={applied.q ?? ''}
 				maxlength={SEARCH_QUERY_MAX}
 				placeholder="Search by title or description"
-				class="h-12 rounded-full border-field-border bg-background px-4"
+				class="h-12 rounded-full border-0 bg-background px-4"
 			/>
 		{/snippet}
 	</FormField>
@@ -133,9 +133,7 @@
 			</div>
 		</details>
 		<div class="flex flex-wrap items-center gap-2">
-			<button type="submit" aria-label="Search" class="shrink-0 rounded-full"
-				><DesignIcon name="search" /></button
-			>
+			<button type="submit" class="sr-only focus:not-sr-only">Search</button>
 			{#if Object.values(applied).some((value) => value !== undefined)}
 				<Button href={resolve('/(app)/listings')} variant="ghost">Reset filters</Button>
 			{/if}

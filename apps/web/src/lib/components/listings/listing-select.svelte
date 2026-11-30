@@ -33,7 +33,7 @@
 			aria-describedby={describedBy}
 			aria-invalid={invalid || undefined}
 			class={filter
-				? "choice-chip w-full min-w-0 appearance-none bg-[url('/design/caret.svg')] bg-[right_0.75rem_center] bg-no-repeat pr-9 text-left focus-visible:border-ring aria-invalid:border-destructive"
+				? "choice-chip market-filter-chip w-full min-w-0 appearance-none bg-[url('/design/caret.svg')] bg-[right_0.75rem_center] bg-no-repeat pr-9 text-left focus-visible:border-ring aria-invalid:border-destructive"
 				: 'h-12 w-full min-w-0 rounded-lg border border-field-border bg-background px-3 text-foreground focus-visible:border-ring aria-invalid:border-destructive'}
 		>
 			{#if emptyLabel}<option value="">{emptyLabel}</option>{/if}

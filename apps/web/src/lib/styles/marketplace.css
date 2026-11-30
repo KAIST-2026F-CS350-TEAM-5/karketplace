@@ -495,3 +495,25 @@
 	font-size: 1.125rem;
 	font-weight: 650;
 }
+
+/* Neutral filter chips become primary when a non-default option is selected. */
+@layer components {
+	select.choice-chip.market-filter-chip {
+		border: 1px solid #8a8a8a;
+		background-color: #fff;
+		color: #000;
+	}
+	select.market-filter-chip option {
+		background-color: #fff;
+		color: #000;
+	}
+}
+
+@layer components {
+	select.choice-chip.market-filter-chip:has(option:checked:not([value='']):not([value='newest'])) {
+		border-color: transparent;
+		background-color: var(--primary);
+		color: #fff;
+		background-image: url('/design/caret-white.svg') !important;
+	}
+}

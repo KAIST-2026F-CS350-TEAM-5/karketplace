@@ -1,0 +1,31 @@
+# Non-secret settings: the k3s counterpart of the root .env.example, with the same names. The
+# secrets are in secret.yaml. Pods read these only when they start: after editing, apply again and
+# run `kubectl -n karketplace rollout restart deployment/api deployment/web`.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: karketplace-config
+  labels:
+    app.kubernetes.io/part-of: karketplace
+data:
+  # The exact URL the browser opens (scheme, host and port if not the default; no path, no trailing
+  # slash). Exactly one origin: the web app takes it as its ORIGIN, and the API refuses unsafe
+  # requests (POST, PUT, PATCH, DELETE) and socket handshakes from any other origin and uses it as
+  # the base URL in emails. A value that does not match the browser's address bar breaks sign-in.
+  APP_ORIGIN: 'http://karketplace.example'
+  # Secure flag on the session cookie: "true" once the Ingress serves HTTPS (README.md).
+  COOKIE_SECURE: 'false'
+
+  # Database role and name, created on the first start of the Postgres volume.
+  POSTGRES_USER: 'karketplace'
+  POSTGRES_DB: 'karketplace'
+
+  # Bucket the API creates in RustFS on start-up.
+  S3_BUCKET: 'karketplace-images'
+
+  # API log lines: `text` (readable) or `json` (one object per line).
+  LOG_FORMAT: 'text'
+  # `log` prints every email, including verification codes, to the API log. `resend` sends real
+  # email and needs RESEND_API_KEY in the Secret.
+  EMAIL_SENDER: 'log'
+  EMAIL_FROM: 'Karketplace <no-reply@karketplace.local>'

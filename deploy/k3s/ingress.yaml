@@ -1,0 +1,52 @@
+# One origin for the browser, split like the compose proxy (deploy/proxy/Caddyfile) splits it:
+#   /api/*  -> api (REST)
+#   /ws     -> api (WebSocket)
+#   else    -> web
+# Served by the Traefik that k3s installs. Traefik ranks routers by the length of their rule, so
+# /api and /ws win over /, and it passes WebSocket upgrades through without an annotation. Its
+# prefix match compares characters, so every path that starts with /api or /ws goes to the API
+# (/apix and /ws/x too, which the compose proxy leaves to the web app); no page of the web app
+# starts with either. Traefik sets no request body limit, unlike the proxy's 12 MB on /api/*, and
+# does not compress responses (README.md). PostgreSQL, Valkey and RustFS have no Ingress and no
+# NodePort.
+#
+# HTTPS: uncomment `tls` and `host` below (README.md), then set APP_ORIGIN to https://<host> and
+# COOKIE_SECURE to "true" in configmap.yaml.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: karketplace
+  labels:
+    app.kubernetes.io/part-of: karketplace
+spec:
+  ingressClassName: traefik
+  # tls:
+  #   - hosts:
+  #       - karketplace.example
+  #     secretName: karketplace-tls
+  rules:
+    # Without a host the rule matches any host name. With TLS, uncomment the host (same as above).
+    - # host: karketplace.example
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  name: http
+          - path: /ws
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  name: http

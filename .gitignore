@@ -6,6 +6,7 @@ apps/api/src/generated/
 .env
 .env.*
 !.env.example
+deploy/k3s/secret.yaml
 coverage/
 test-results/
 playwright-report/

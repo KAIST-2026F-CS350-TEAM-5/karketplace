@@ -73,12 +73,17 @@ function form<const TEntries extends v.ObjectEntries>(entries: TEntries) {
 const NOT_KAIST = 'Use your KAIST email address ending in kaist.ac.kr.';
 const INCORRECT_CREDENTIALS = 'Email or password is incorrect.';
 
+/** Text PostgreSQL can store and compare. PostgreSQL refuses U+0000 (NUL) in text values. */
+const storable = (message: string) =>
+	v.check((value: string) => !value.includes('\u0000'), message);
+
 /** An email as typed: present, trimmed and lower-cased. */
 const email = v.pipe(
 	v.string('Enter your email.'),
 	v.trim(),
 	v.toLowerCase(),
-	v.nonEmpty('Enter your email.')
+	v.nonEmpty('Enter your email.'),
+	storable('Remove unsupported characters from the email address.')
 );
 
 const kaistEmail = v.pipe(
@@ -106,10 +111,6 @@ const id = (message: string) =>
 /** Required text: trimmed, not empty, at most `max` characters. */
 const requiredText = (max: number, required: string, tooLong: string) =>
 	v.pipe(v.string(required), v.trim(), v.nonEmpty(required), v.maxLength(max, tooLong));
-
-/** Text PostgreSQL can store and compare: it refuses U+0000 (NUL) in any text value. */
-const storable = (message: string) =>
-	v.check((value: string) => !value.includes('\u0000'), message);
 
 /** An integer from a query string (`"20"`) or a JSON number. */
 const queryInt = (min: number, max: number, message: string) =>

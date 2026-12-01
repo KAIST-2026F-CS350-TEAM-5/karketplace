@@ -76,6 +76,23 @@ test('the service day and a deadline end follow Korea time', () => {
 
 const registration = { name: 'Kim Student', email: 'kim@kaist.ac.kr', password: 'long enough' };
 
+test('NFR-QUAL-03: authentication forms refuse email text the database cannot store', () => {
+	const input = { ...registration, email: 'kim\u0000@kaist.ac.kr', code: '012345' };
+	for (const schema of [
+		RegisterSchema,
+		LoginSchema,
+		EmailSchema,
+		VerifyEmailSchema,
+		ResetPasswordSchema
+	]) {
+		const result = v.safeParse(schema, input);
+		assert.equal(result.success, false);
+		assert.deepEqual(toFieldErrors(result.issues ?? []), {
+			email: 'Remove unsupported characters from the email address.'
+		});
+	}
+});
+
 test('FR-AUTH-01: registration takes a KAIST address, trimmed and lower-cased', () => {
 	for (const email of ['kim@kaist.ac.kr', 'kim@cs.kaist.ac.kr', ' Kim@KAIST.AC.KR '])
 		assert.equal(

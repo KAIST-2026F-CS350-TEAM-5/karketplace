@@ -56,6 +56,7 @@ export function toTransactionDetail(
 		listing: ListingSnippet;
 		people: ReadonlyMap<string, UserSummary>;
 		reviews: readonly Review[];
+		canConfirmCompletion: boolean;
 	}
 ): TransactionDetail {
 	const history = parts.arrangements.map(toArrangementView);
@@ -72,6 +73,7 @@ export function toTransactionDetail(
 		history,
 		providerConfirmedAt: tx.providerConfirmedAt?.toISOString() ?? null,
 		receiverConfirmedAt: tx.receiverConfirmedAt?.toISOString() ?? null,
+		canConfirmCompletion: parts.canConfirmCompletion,
 		completedAt: tx.completedAt?.toISOString() ?? null,
 		canceledAt: tx.canceledAt?.toISOString() ?? null,
 		canceledBy: tx.canceledById,

@@ -280,6 +280,10 @@ export function agreedOverdueBefore(now: Date): Date {
 	return new Date(now.getTime() - OVERDUE_GRACE_MS);
 }
 
+export function completionWindowOpen(scheduledAt: Date, now: Date): boolean {
+	return scheduledAt >= agreedOverdueBefore(now);
+}
+
 /* ---------- views ---------- */
 
 export function summaryFlags(

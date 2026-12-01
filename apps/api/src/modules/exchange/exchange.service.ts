@@ -21,9 +21,9 @@ import { RestrictionPolicy } from '../users/restriction-policy.service.js';
 import { ExchangeCancellations } from './exchange-cancellations.js';
 import { ExchangeQueryService } from './exchange-query.service.js';
 import {
-	agreedOverdueBefore,
 	CANCEL_REASONS,
 	cancelCheck,
+	completionWindowOpen,
 	confirmationOf,
 	confirmCheck,
 	decideArrangement,
@@ -134,7 +134,7 @@ export class ExchangeService {
 			recipientId: otherParty(tx, me.id),
 			isChange
 		});
-		return this.query.detail(tx);
+		return this.query.detail(tx, me.id);
 	}
 
 	/**
@@ -205,7 +205,7 @@ export class ExchangeService {
 			participantIds: [tx.providerId, tx.receiverId],
 			isChange
 		});
-		return this.query.detail(updated);
+		return this.query.detail(updated, me.id);
 	}
 
 	/**
@@ -242,7 +242,7 @@ export class ExchangeService {
 			proposerId: arrangement.proposedById,
 			transactionCanceled: !isChange
 		});
-		return this.query.detail(updated);
+		return this.query.detail(updated, me.id);
 	}
 
 	/** `withdrawProposal`: the proposer takes it back; a first proposal also cancels the transaction. */
@@ -276,7 +276,7 @@ export class ExchangeService {
 			participantIds: [tx.providerId, tx.receiverId],
 			transactionCanceled: !isChange
 		});
-		return this.query.detail(updated);
+		return this.query.detail(updated, me.id);
 	}
 
 	/** `cancelTransaction`: by either participant, even after one confirmation; no guard. */
@@ -292,7 +292,7 @@ export class ExchangeService {
 			message: (released) => SYSTEM_MESSAGES.canceled(me.displayName, released),
 			notifyUserIds: [otherParty(tx, me.id)]
 		});
-		return this.query.detail(updated);
+		return this.query.detail(updated, me.id);
 	}
 
 	/**
@@ -304,14 +304,14 @@ export class ExchangeService {
 	async confirm(me: Principal, transactionId: string): Promise<TransactionDetail> {
 		const tx = await this.lockTransaction(me, transactionId);
 		const check = confirmCheck(tx, me.id);
-		if (check.ok === 'noop') return this.query.detail(tx);
+		if (check.ok === 'noop') return this.query.detail(tx, me.id);
 		ensure(check);
 		await this.restrictions.assertAllowed(me.id, 'TRANSACT');
 
 		const now = new Date();
 		const { agreed } = currentArrangements(await this.arrangements.findByTransactions([tx.id]));
 		if (!agreed) throw conflict('This exchange has no accepted meeting.');
-		if (agreed.scheduledAt < agreedOverdueBefore(now)) {
+		if (!completionWindowOpen(agreed.scheduledAt, now)) {
 			throw conflict('This reservation has expired.');
 		}
 		const next = confirmationOf(tx, me.id, now);
@@ -358,7 +358,7 @@ export class ExchangeService {
 				otherId: other
 			});
 		}
-		return this.query.detail(updated);
+		return this.query.detail(updated, me.id);
 	}
 
 	/* ---------- locking ---------- */

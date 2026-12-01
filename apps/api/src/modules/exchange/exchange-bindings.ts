@@ -97,6 +97,6 @@ export class ExchangeConversationView extends ConversationExchangeView implement
 			(await this.transactions.findActiveByConversation(conversationId)) ??
 			(await this.transactions.findLatestByConversation(conversationId));
 		if (!tx || (tx.providerId !== viewerId && tx.receiverId !== viewerId)) return null;
-		return this.query.detail(tx);
+		return this.query.detail(tx, viewerId);
 	}
 }

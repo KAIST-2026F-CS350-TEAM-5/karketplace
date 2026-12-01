@@ -73,12 +73,17 @@ function form<const TEntries extends v.ObjectEntries>(entries: TEntries) {
 const NOT_KAIST = 'Use your KAIST email address ending in kaist.ac.kr.';
 const INCORRECT_CREDENTIALS = 'Email or password is incorrect.';
 
+/** Text PostgreSQL can store and compare. PostgreSQL refuses U+0000 (NUL) in text values. */
+const storable = (message: string) =>
+	v.check((value: string) => !value.includes('\u0000'), message);
+
 /** An email as typed: present, trimmed and lower-cased. */
 const email = v.pipe(
 	v.string('Enter your email.'),
 	v.trim(),
 	v.toLowerCase(),
-	v.nonEmpty('Enter your email.')
+	v.nonEmpty('Enter your email.'),
+	storable('Remove unsupported characters from the email address.')
 );
 
 const kaistEmail = v.pipe(
@@ -106,10 +111,6 @@ const id = (message: string) =>
 /** Required text: trimmed, not empty, at most `max` characters. */
 const requiredText = (max: number, required: string, tooLong: string) =>
 	v.pipe(v.string(required), v.trim(), v.nonEmpty(required), v.maxLength(max, tooLong));
-
-/** Text PostgreSQL can store and compare: it refuses U+0000 (NUL) in any text value. */
-const storable = (message: string) =>
-	v.check((value: string) => !value.includes('\u0000'), message);
 
 /** An integer from a query string (`"20"`) or a JSON number. */
 const queryInt = (min: number, max: number, message: string) =>
@@ -180,6 +181,12 @@ export const RequestListQuerySchema = v.object({
 export const ReportListQuerySchema = v.object({
 	...PageQuerySchema.entries,
 	status: v.optional(v.picklist(REPORT_STATUSES, 'Choose a report status.'))
+});
+
+export type ReportListQuery = v.InferOutput<typeof ReportListQuerySchema>;
+
+export const NotificationPreferencesSchema = v.object({
+	webPush: v.boolean('Choose whether to enable Web Push.')
 });
 
 /* ------------------------------------------------------------------ authentication */
@@ -480,7 +487,10 @@ export const ReportSchema = v.pipe(
 		targetType: v.picklist(REPORT_TARGET_TYPES, 'Choose what to report.'),
 		targetId: v.pipe(v.string(), v.nonEmpty('Choose what to report.')),
 		reason: v.picklist(REPORT_REASONS, 'Choose a reason.'),
-		details: optionalText(REPORT_DETAILS_MAX, 'The details are too long.')
+		details: v.pipe(
+			optionalText(REPORT_DETAILS_MAX, 'The details are too long.'),
+			v.check((value) => value === null || !value.includes('\u0000'), UNSAVABLE)
+		)
 	}),
 	v.forward(
 		v.partialCheck(
@@ -492,20 +502,35 @@ export const ReportSchema = v.pipe(
 	)
 );
 
+export type ReportBody = v.InferOutput<typeof ReportSchema>;
+
 export const RemoveContentSchema = v.object({
-	note: requiredText(MODERATION_NOTE_MAX, 'Add a note.', 'The note is too long.')
+	note: v.pipe(
+		requiredText(MODERATION_NOTE_MAX, 'Add a note.', 'The note is too long.'),
+		storable(UNSAVABLE)
+	)
 });
 
 export const ResolveReportSchema = v.object({
-	note: requiredText(MODERATION_NOTE_MAX, 'Add a resolution note.', 'The note is too long.')
+	note: v.pipe(
+		requiredText(MODERATION_NOTE_MAX, 'Add a resolution note.', 'The note is too long.'),
+		storable(UNSAVABLE)
+	)
 });
 
 export const LiftRestrictionSchema = v.object({
 	note: v.optional(
-		v.pipe(v.string(), v.trim(), v.maxLength(MODERATION_NOTE_MAX, 'The note is too long.')),
+		v.pipe(
+			v.string(),
+			v.trim(),
+			v.maxLength(MODERATION_NOTE_MAX, 'The note is too long.'),
+			storable(UNSAVABLE)
+		),
 		''
 	)
 });
+
+export type LiftRestrictionBody = v.InferOutput<typeof LiftRestrictionSchema>;
 
 const durationMessage = 'Choose a duration.';
 export const RestrictionSchema = v.object({
@@ -520,9 +545,14 @@ export const RestrictionSchema = v.object({
 		),
 		null
 	),
-	reason: requiredText(
-		RESTRICTION_REASON_MAX,
-		'Give the reason the student will see.',
-		'The reason is too long.'
+	reason: v.pipe(
+		requiredText(
+			RESTRICTION_REASON_MAX,
+			'Give the reason the student will see.',
+			'The reason is too long.'
+		),
+		storable(UNSAVABLE)
 	)
 });
+
+export type RestrictionBody = v.InferOutput<typeof RestrictionSchema>;

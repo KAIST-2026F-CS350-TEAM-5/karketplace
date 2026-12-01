@@ -36,6 +36,7 @@ import type {
 	Listing,
 	Message,
 	MyActivity,
+	NotificationPreferences,
 	PublicProfile,
 	Report,
 	Review,
@@ -52,6 +53,7 @@ import {
 	ListingSchema,
 	ListingSearchQuerySchema,
 	LoginSchema,
+	NotificationPreferencesSchema,
 	OpenListingConversationSchema,
 	PageQuerySchema,
 	ProposalSchema,
@@ -886,6 +888,24 @@ export const routes = {
 		status: 204,
 		response: 'none',
 		errors: []
+	}),
+	getNotificationPreferences: route<NotificationPreferences>()({
+		method: 'GET',
+		path: '/me/notification-preferences',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		errors: []
+	}),
+	updateNotificationPreferences: route<NotificationPreferences>()({
+		method: 'PUT',
+		path: '/me/notification-preferences',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		body: NotificationPreferencesSchema,
+		validation: { message: CHECK_FIELDS, fieldErrors: true },
+		errors: ['VALIDATION']
 	}),
 	getUnreadCounts: route<UnreadCounts>()({
 		method: 'GET',

@@ -293,6 +293,42 @@ Soft-deleted reviews disappear from profiles and averages immediately. The reten
 purges their content after seven days and preserves the submission record so the one-review rule
 continues to hold.
 
+## Reports, notifications and realtime
+
+Signed-in accounts submit reports through `POST /reports` against a listing, request or user.
+Administrators review the queue at `/admin/reports` and record actions to remove content, impose
+or lift restrictions, and resolve reports.
+
+The inbox at `/notifications` is populated by committed changes. Opening a conversation clears
+its unread messages and notifications. `/me/unread-counts` supplies the badge totals, and
+`/me/notification-preferences` stores the optional push preference. The `/ws` connection uses
+the same origin and current session cookie as the API, and Valkey relays events across API replicas.
+
+## Maintenance and evaluation data
+
+The API schedules the following jobs in Asia/Seoul. Each job takes a shared Valkey lock. Set
+`JOBS_ENABLED=false` in the API process if you run them from an external scheduler.
+
+| Job                  | Schedule                               |
+| -------------------- | -------------------------------------- |
+| `exchange-overdue`   | Every five minutes                     |
+| `request-expiry`     | Seven minutes past each hour and 00:01 |
+| `review-purge`       | Daily at 03:30                         |
+| `image-cleanup`      | Daily at 04:00                         |
+| `restriction-expiry` | Every minute                           |
+
+After building the API, run one job with `pnpm --filter @karketplace/api job:run <name>`. In
+Compose, use `docker compose exec api npm run job:run -- <name>`. Exit codes are 0 for a completed
+run, 2 when another runner holds the lock, and 1 for a failure or invalid job name.
+
+To populate a separate evaluation database, set `DEMO_SEED=true`, set `DEMO_PASSWORD` to the
+password you will give evaluators, and use `EMAIL_SENDER=log`. Run
+`pnpm --filter @karketplace/api seed` from a built checkout or run `npm run seed` inside the API
+container with those settings. The command creates `demo-admin@kaist.ac.kr` and the
+`demo-alice`, `demo-bob` and `demo-dana` student accounts on the same domain. It also populates
+listings, photos, requests and conversations. Repeat the command with the same password to resume
+the same dataset.
+
 ## Scripts
 
 Run them with `pnpm --filter @karketplace/api <script>`, or `pnpm test:api` from the root.
@@ -353,10 +389,9 @@ Prisma 7 does not read `.env` itself; the `db:*` scripts pass it with
   command in `cli/`); `auth` (registration, verification codes, sessions, password hashing and
   reset, rate limits, the global `AuthGuard` and the `/ws` handshake check); `images` (uploads and
   how many run at once, re-encoding with sharp, attaching photos to listings, `GET /images/:id`);
-  `listings` (create, edit, search, the status table and `ListingStateService`, the lifecycle
-  hooks); `requests` (post, edit, the board, the status table with the deadline rule and
-  `RequestStateService`); and `realtime`, which so far holds only the `/ws` handshake adapter. No
-  socket gateway exists yet, so `/ws` answers 404 to every upgrade.
+  `listings` (create, edit, search and status transitions); `requests` (the board, edits and
+  deadlines); `conversations`, `exchange` and `reviews`; `moderation` and `notifications`;
+  `realtime` (the authenticated `/ws` gateway); and `jobs` (scheduled maintenance).
 
 ## Layering (every feature module)
 

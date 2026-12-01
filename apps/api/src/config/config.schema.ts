@@ -83,6 +83,10 @@ const ConfigSchema = v.pipe(
 			v.regex(
 				/^(\/[A-Za-z0-9._~-]+)*$/,
 				'PUBLIC_BASE_PATH must be empty or a path such as /karketplace'
+			),
+			v.check(
+				(value) => value.split('/').every((part) => part !== '.' && part !== '..'),
+				'PUBLIC_BASE_PATH must use literal path segments'
 			)
 		),
 		EMAIL_SENDER: v.optional(v.picklist(['log', 'resend']), 'log'),

@@ -19,7 +19,7 @@ const APP_ORIGIN = 'http://localhost:5173';
 
 describe('/ws handshake (RealtimeWsAdapter.verifyClient)', () => {
 	type Verify = (info: { origin: string; req: WsRequest }) => Promise<boolean>;
-	const principal: WsPrincipal = { userId: 'alice', jti: 'j1', exp: 9_999_999_999 };
+	const principal: WsPrincipal = { userId: 'alice', isAdmin: false, jti: 'j1', exp: 9_999_999_999 };
 
 	afterEach(() => {
 		vi.restoreAllMocks();
@@ -38,9 +38,13 @@ describe('/ws handshake (RealtimeWsAdapter.verifyClient)', () => {
 			}
 		};
 		const options = new RealtimeWsAdapter(context as never).create(0) as unknown as {
-			verifyClient: Verify;
+			verifyClient: (
+				info: Parameters<Verify>[0],
+				done: (allowed: boolean, statusCode?: number) => void
+			) => void;
 		};
-		return options.verifyClient;
+		expect(options.verifyClient).toHaveLength(2);
+		return (info) => new Promise((resolve) => options.verifyClient(info, resolve));
 	}
 
 	const authenticatorReturning = (result: WsPrincipal | null | Error) => {

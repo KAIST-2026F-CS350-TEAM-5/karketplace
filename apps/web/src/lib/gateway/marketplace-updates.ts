@@ -3,7 +3,8 @@ import { parseServerEvent, type ServerEvent } from '@karketplace/contracts';
 export function subscribeMarketplaceUpdates(
 	path: string,
 	onUpdate: (event: ServerEvent) => void,
-	refresh: () => void
+	refresh: () => void,
+	onSessionEnded: () => void
 ) {
 	const url = new URL(path, location.origin);
 	url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -25,7 +26,11 @@ export function subscribeMarketplaceUpdates(
 			const event = parseServerEvent(message.data);
 			if (event) onUpdate(event);
 		};
-		connection.onclose = () => {
+		connection.onclose = (event) => {
+			if (event.code === 4001) {
+				onSessionEnded();
+				return;
+			}
 			disconnected = true;
 			retry = setTimeout(connect, delay / 2 + Math.random() * (delay / 2));
 			delay = Math.min(delay * 2, 30_000);

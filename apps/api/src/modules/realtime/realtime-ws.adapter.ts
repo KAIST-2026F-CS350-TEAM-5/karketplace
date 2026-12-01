@@ -22,21 +22,32 @@ export class RealtimeWsAdapter extends WsAdapter {
 		const origins = new Set(this.context.get<AppConfig>(APP_CONFIG).appOrigins);
 		return super.create(port, {
 			...options,
-			verifyClient: async ({ origin, req }: { origin: string; req: WsRequest }) => {
-				if (!origins.has(origin)) return false;
-				const authenticator = this.authenticator();
-				if (!authenticator) return false;
-				try {
-					const principal = await authenticator.authenticate(req);
-					if (!principal) return false;
-					req.principal = principal;
-					return true;
-				} catch (error) {
-					this.handshakeLogger.warn(`Handshake check failed: ${(error as Error).message}`);
-					return false;
+			// ws waits for verification only when the two-argument callback form is used.
+			verifyClient: (
+				{ origin, req }: { origin: string; req: WsRequest },
+				done: (allowed: boolean, statusCode?: number) => void
+			) => {
+				if (!origins.has(origin)) {
+					done(false, 403);
+					return;
 				}
+				void this.authenticate(req).then((allowed) => done(allowed, allowed ? undefined : 401));
 			}
 		});
+	}
+
+	private async authenticate(req: WsRequest): Promise<boolean> {
+		const authenticator = this.authenticator();
+		if (!authenticator) return false;
+		try {
+			const principal = await authenticator.authenticate(req);
+			if (!principal) return false;
+			req.principal = principal;
+			return true;
+		} catch (error) {
+			this.handshakeLogger.warn(`Handshake check failed: ${(error as Error).message}`);
+			return false;
+		}
 	}
 
 	private authenticator(): WsHandshakeAuthenticator | null {

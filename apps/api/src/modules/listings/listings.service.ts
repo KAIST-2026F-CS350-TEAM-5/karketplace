@@ -80,6 +80,11 @@ export class ListingsService {
 		return this.listings.findById(id);
 	}
 
+	/** Internal records for the administrator's report previews. */
+	findManyByIds(ids: readonly string[]): Promise<ListingRecord[]> {
+		return this.listings.findManyByIds(ids);
+	}
+
 	async getOrFail(id: string): Promise<ListingRecord> {
 		const listing = await this.findById(id);
 		if (!listing) throw notFound(LISTING_MESSAGES.notFound);

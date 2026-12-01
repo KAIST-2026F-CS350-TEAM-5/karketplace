@@ -182,6 +182,12 @@ export const ReportListQuerySchema = v.object({
 	status: v.optional(v.picklist(REPORT_STATUSES, 'Choose a report status.'))
 });
 
+export type ReportListQuery = v.InferOutput<typeof ReportListQuerySchema>;
+
+export const NotificationPreferencesSchema = v.object({
+	webPush: v.boolean('Choose whether to enable Web Push.')
+});
+
 /* ------------------------------------------------------------------ authentication */
 
 export const RegisterSchema = form({
@@ -480,7 +486,10 @@ export const ReportSchema = v.pipe(
 		targetType: v.picklist(REPORT_TARGET_TYPES, 'Choose what to report.'),
 		targetId: v.pipe(v.string(), v.nonEmpty('Choose what to report.')),
 		reason: v.picklist(REPORT_REASONS, 'Choose a reason.'),
-		details: optionalText(REPORT_DETAILS_MAX, 'The details are too long.')
+		details: v.pipe(
+			optionalText(REPORT_DETAILS_MAX, 'The details are too long.'),
+			v.check((value) => value === null || !value.includes('\u0000'), UNSAVABLE)
+		)
 	}),
 	v.forward(
 		v.partialCheck(
@@ -492,20 +501,35 @@ export const ReportSchema = v.pipe(
 	)
 );
 
+export type ReportBody = v.InferOutput<typeof ReportSchema>;
+
 export const RemoveContentSchema = v.object({
-	note: requiredText(MODERATION_NOTE_MAX, 'Add a note.', 'The note is too long.')
+	note: v.pipe(
+		requiredText(MODERATION_NOTE_MAX, 'Add a note.', 'The note is too long.'),
+		storable(UNSAVABLE)
+	)
 });
 
 export const ResolveReportSchema = v.object({
-	note: requiredText(MODERATION_NOTE_MAX, 'Add a resolution note.', 'The note is too long.')
+	note: v.pipe(
+		requiredText(MODERATION_NOTE_MAX, 'Add a resolution note.', 'The note is too long.'),
+		storable(UNSAVABLE)
+	)
 });
 
 export const LiftRestrictionSchema = v.object({
 	note: v.optional(
-		v.pipe(v.string(), v.trim(), v.maxLength(MODERATION_NOTE_MAX, 'The note is too long.')),
+		v.pipe(
+			v.string(),
+			v.trim(),
+			v.maxLength(MODERATION_NOTE_MAX, 'The note is too long.'),
+			storable(UNSAVABLE)
+		),
 		''
 	)
 });
+
+export type LiftRestrictionBody = v.InferOutput<typeof LiftRestrictionSchema>;
 
 const durationMessage = 'Choose a duration.';
 export const RestrictionSchema = v.object({
@@ -520,9 +544,14 @@ export const RestrictionSchema = v.object({
 		),
 		null
 	),
-	reason: requiredText(
-		RESTRICTION_REASON_MAX,
-		'Give the reason the student will see.',
-		'The reason is too long.'
+	reason: v.pipe(
+		requiredText(
+			RESTRICTION_REASON_MAX,
+			'Give the reason the student will see.',
+			'The reason is too long.'
+		),
+		storable(UNSAVABLE)
 	)
 });
+
+export type RestrictionBody = v.InferOutput<typeof RestrictionSchema>;

@@ -8,6 +8,7 @@ import type { IncomingMessage } from 'node:http';
 
 export interface WsPrincipal {
 	userId: string;
+	isAdmin: boolean;
 	jti: string;
 	/** Token expiry, seconds since the epoch: the gateway closes the socket then. */
 	exp: number;

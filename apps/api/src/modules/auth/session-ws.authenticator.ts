@@ -17,6 +17,11 @@ export class SessionWsAuthenticator extends WsHandshakeAuthenticator {
 	async authenticate(req: IncomingMessage): Promise<WsPrincipal | null> {
 		const session = await this.sessions.authenticate(this.cookie.read(req));
 		if (!session) return null;
-		return { userId: session.principal.id, jti: session.jti, exp: session.exp };
+		return {
+			userId: session.principal.id,
+			isAdmin: session.principal.isAdmin,
+			jti: session.jti,
+			exp: session.exp
+		};
 	}
 }

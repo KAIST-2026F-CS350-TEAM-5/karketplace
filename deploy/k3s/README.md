@@ -128,6 +128,8 @@ kubectl -n karketplace exec deploy/api -c api -- node -e \
   "fetch('http://127.0.0.1:3001/api/v1/health').then(async (r) => console.log(r.status, await r.text()))"
 ```
 
+For a shared origin that serves the app under `/karketplace`, use the [prefix overlay](../k3s-prefix/README.md).
+
 **Migrations.** The API pod's init container `migrate` runs `prisma migrate deploy` from the API
 image before the API starts, so the API never serves an unmigrated schema and `kubectl apply -k`
 alone orders it. It runs on every API pod start (a no-op when the schema is current). Until

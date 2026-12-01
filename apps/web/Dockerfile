@@ -25,6 +25,7 @@ COPY . .
 RUN --mount=type=cache,id=karketplace-pnpm-store,target=/var/cache/pnpm \
 	pnpm install --frozen-lockfile --store-dir /var/cache/pnpm --filter @karketplace/web...
 # Topological: contracts (tsc) first, then the web app.
+ARG PUBLIC_BASE_PATH=""
 RUN pnpm --filter @karketplace/web... build
 
 # ---- runtime ----

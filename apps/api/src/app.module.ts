@@ -7,6 +7,7 @@ import { ConversationsModule } from './modules/conversations/conversations.modul
 import { ExchangeModule } from './modules/exchange/exchange.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { ImagesModule } from './modules/images/images.module.js';
+import { JobsModule } from './modules/jobs/jobs.module.js';
 import { ListingsModule } from './modules/listings/listings.module.js';
 import { ModerationModule } from './modules/moderation/moderation.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
@@ -33,7 +34,8 @@ import { UsersModule } from './modules/users/users.module.js';
 		ReviewsModule,
 		ModerationModule,
 		NotificationsModule,
-		RealtimeModule
+		RealtimeModule,
+		JobsModule.forApp()
 	]
 })
 export class AppModule {}

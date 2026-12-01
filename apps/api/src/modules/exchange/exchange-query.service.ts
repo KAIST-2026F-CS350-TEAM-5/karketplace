@@ -12,10 +12,21 @@ import { Injectable } from '@nestjs/common';
 import type { TransactionDetail, TransactionSummary } from '@karketplace/contracts';
 import { notFound } from '../../common/errors/app-error.js';
 import { ListingsService } from '../listings/listings.service.js';
+import { RestrictionPolicy } from '../users/restriction-policy.service.js';
 import { UsersService } from '../users/users.service.js';
 import { ExchangeReviews } from './exchange-reviews.port.js';
-import { EXCHANGE_MESSAGES, isParty } from './exchange.policy.js';
-import { listingOf, toTransactionDetail, toTransactionSummary } from './exchange.views.js';
+import {
+	completionWindowOpen,
+	confirmCheck,
+	EXCHANGE_MESSAGES,
+	isParty
+} from './exchange.policy.js';
+import {
+	currentArrangements,
+	listingOf,
+	toTransactionDetail,
+	toTransactionSummary
+} from './exchange.views.js';
 import {
 	ArrangementRepository,
 	TransactionRepository,
@@ -30,7 +41,8 @@ export class ExchangeQueryService {
 		private readonly arrangements: ArrangementRepository,
 		private readonly listingQuery: ListingsService,
 		private readonly users: UsersService,
-		private readonly reviews: ExchangeReviews
+		private readonly reviews: ExchangeReviews,
+		private readonly restrictions: RestrictionPolicy
 	) {}
 
 	/* ---------- records for other modules ---------- */
@@ -66,22 +78,29 @@ export class ExchangeQueryService {
 
 	/** `getTransaction`: participant only. */
 	async detailFor(id: string, viewerId: string): Promise<TransactionDetail> {
-		return this.detail(await this.getForParticipant(id, viewerId));
+		return this.detail(await this.getForParticipant(id, viewerId), viewerId);
 	}
 
 	/** The contract view (locations included): call only for a participant viewer. */
-	async detail(tx: TransactionRecord): Promise<TransactionDetail> {
+	async detail(tx: TransactionRecord, viewerId: string): Promise<TransactionDetail> {
 		const [arrangements, listings, people, reviews] = await Promise.all([
 			this.arrangements.findByTransactions([tx.id]),
 			this.listingQuery.snippets([tx.listingId]),
 			this.users.summaries([tx.providerId, tx.receiverId]),
 			this.reviews.view.reviewsOf([tx.id])
 		]);
+		const { agreed } = currentArrangements(arrangements);
+		const canConfirmCompletion =
+			confirmCheck(tx, viewerId).ok === true &&
+			agreed !== null &&
+			completionWindowOpen(agreed.scheduledAt, new Date()) &&
+			!(await this.restrictions.isBlocked(viewerId, 'TRANSACT'));
 		return toTransactionDetail(tx, {
 			arrangements,
 			listing: listingOf(tx, listings),
 			people,
-			reviews: reviews.get(tx.id) ?? []
+			reviews: reviews.get(tx.id) ?? [],
+			canConfirmCompletion
 		});
 	}
 

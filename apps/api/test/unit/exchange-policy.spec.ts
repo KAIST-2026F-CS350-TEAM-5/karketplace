@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	agreedOverdueBefore,
 	cancelCheck,
+	completionWindowOpen,
 	confirmCheck,
 	confirmationOf,
 	decideArrangement,
@@ -67,8 +68,10 @@ describe('FR-TRANS-03/07: both participants confirm a reservation once', () => {
 	});
 
 	it('uses the agreed time plus 24 hours for the overdue deadline', () => {
-		expect(agreedOverdueBefore(new Date('2026-12-01T02:00:00Z')).toISOString()).toBe(
-			'2026-11-30T02:00:00.000Z'
-		);
+		const now = new Date('2026-12-01T02:00:00Z');
+		const deadline = agreedOverdueBefore(now);
+		expect(deadline.toISOString()).toBe('2026-11-30T02:00:00.000Z');
+		expect(completionWindowOpen(deadline, now)).toBe(true);
+		expect(completionWindowOpen(new Date(deadline.getTime() - 1), now)).toBe(false);
 	});
 });

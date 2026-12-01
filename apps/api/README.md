@@ -253,6 +253,29 @@ Inactive subjects stay readable by participants while new messages are locked. A
 restriction blocks sends by the affected student or messages to the affected counterpart. Domain
 events carry identifiers and are delivered after the database transaction commits.
 
+## Exchanges and activity
+
+Listing conversation participants can propose a future meeting and respond to proposals. The first
+acceptance reserves the listing and closes competing proposals in the same transaction. Canceling
+a reservation releases its listing when it is still reserved, and removing a listing or completing
+it externally closes the corresponding pending exchanges.
+
+| Method and path                                   | Behavior                                                        |
+| ------------------------------------------------- | --------------------------------------------------------------- |
+| POST /conversations/:id/proposals                 | Propose a meeting or a change to an existing agreement.         |
+| POST /arrangements/:id/accept                     | Accept the pending proposal as its recipient.                   |
+| POST /arrangements/:id/reject                     | Decline the pending proposal as its recipient.                  |
+| POST /arrangements/:id/withdraw                   | Withdraw the pending proposal as its proposer.                  |
+| GET /transactions/:id                             | Return the participant-only transaction and meeting history.    |
+| POST /transactions/:id/cancel                     | Cancel the exchange as a participant.                           |
+| PUT /transactions/:id/completion-confirmations/me | Record the caller's own confirmation.                           |
+| GET /me/activity                                  | Return the caller's listings, requests and transaction history. |
+
+The first completion confirmation keeps the reservation in place; the second completes both the
+exchange and its listing. Repeating an already recorded confirmation returns the current version.
+The exchange module exports an expiry service for the scheduled jobs to close elapsed proposals
+and reservations overdue by more than 24 hours.
+
 ## Scripts
 
 Run them with `pnpm --filter @karketplace/api <script>`, or `pnpm test:api` from the root.

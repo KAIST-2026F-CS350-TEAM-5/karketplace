@@ -441,10 +441,19 @@ export const ProposalSchema = v.object({
 		v.string('Add a meeting place.'),
 		v.trim(),
 		v.nonEmpty('Add a meeting place.'),
-		v.maxLength(PROPOSAL_LOCATION_MAX, 'The meeting place is too long.')
+		v.maxLength(PROPOSAL_LOCATION_MAX, 'The meeting place is too long.'),
+		storable('Remove unsupported characters from the meeting place.')
 	),
-	note: optionalText(PROPOSAL_NOTE_MAX, 'The note is too long.')
+	note: v.pipe(
+		optionalText(PROPOSAL_NOTE_MAX, 'The note is too long.'),
+		v.check(
+			(value) => value === null || !value.includes('\u0000'),
+			'Remove unsupported characters from the note.'
+		)
+	)
 });
+
+export type ProposalBody = v.InferOutput<typeof ProposalSchema>;
 
 const CHOOSE_RATING = 'Choose a rating from 1 to 5 stars.';
 

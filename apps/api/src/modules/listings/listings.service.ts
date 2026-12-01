@@ -80,6 +80,16 @@ export class ListingsService {
 		return this.listings.findById(id);
 	}
 
+	async getOrFail(id: string): Promise<ListingRecord> {
+		const listing = await this.findById(id);
+		if (!listing) throw notFound(LISTING_MESSAGES.notFound);
+		return listing;
+	}
+
+	async listByOwner(ownerId: string): Promise<Listing[]> {
+		return this.toViews(await this.listings.findByOwner(ownerId));
+	}
+
 	/** Internal summaries for callers that have already checked conversation membership. */
 	async snippets(ids: readonly string[]): Promise<Map<string, ListingSnippet>> {
 		const records = await this.listings.findManyByIds(ids);
@@ -147,8 +157,7 @@ export class ListingsService {
 	 * is no longer available." for a REMOVED listing the viewer neither owns nor moderates.
 	 */
 	private async getVisibleOrFail(id: string, viewer: Principal): Promise<ListingRecord> {
-		const listing = await this.listings.findById(id);
-		if (!listing) throw notFound(LISTING_MESSAGES.notFound);
+		const listing = await this.getOrFail(id);
 		if (!isVisibleTo(listing, viewer)) throw notFound(LISTING_MESSAGES.removed);
 		return listing;
 	}

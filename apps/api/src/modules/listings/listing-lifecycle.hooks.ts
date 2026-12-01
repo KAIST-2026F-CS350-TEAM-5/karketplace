@@ -12,8 +12,8 @@
  *     ...
  *   }
  *
- * No module binds one yet, so `NoopListingLifecycleHooks` answers: nothing to cancel, nothing
- * agreed. Every hook runs inside the listing's `@Transactional()` write, after the listing row
+ * ExchangeModule binds the hooks at startup. Every hook runs inside the listing's
+ * `@Transactional()` write, after the listing row
  * changed, so a hook that throws rolls the whole change back, and a hook's writes and events
  * commit with it.
  */

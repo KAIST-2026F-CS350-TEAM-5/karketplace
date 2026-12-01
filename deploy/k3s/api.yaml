@@ -163,6 +163,12 @@ spec:
                 configMapKeyRef:
                   name: karketplace-config
                   key: APP_ORIGIN
+            - name: PUBLIC_BASE_PATH
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: PUBLIC_BASE_PATH
+                  optional: true
             - name: COOKIE_SECURE
               valueFrom:
                 configMapKeyRef:

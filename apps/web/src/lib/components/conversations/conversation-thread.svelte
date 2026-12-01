@@ -121,8 +121,8 @@
 						<div
 							data-own={own}
 							class="max-w-[90%] space-y-1 rounded-xl px-3 py-2 sm:max-w-[75%] {own
-								? 'bg-primary/10'
-								: 'bg-muted'}"
+								? 'bg-primary text-white'
+								: 'bg-white'}"
 						>
 							<p class="text-xs font-medium wrap-anywhere opacity-80">
 								{own ? 'You' : message.senderId ? counterpartName : 'Karketplace'}

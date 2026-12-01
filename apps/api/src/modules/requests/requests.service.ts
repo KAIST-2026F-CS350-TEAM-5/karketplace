@@ -74,6 +74,10 @@ export class RequestsService {
 		return new Map(records.map((record) => [record.id, toRequestSnippet(record, now)]));
 	}
 
+	async listByRequester(requesterId: string): Promise<ItemRequest[]> {
+		return this.toViews(await this.requests.findByRequester(requesterId), new Date());
+	}
+
 	/** `createRequest`: guard POST_CONTENT, then an ACTIVE request. */
 	@Transactional()
 	async create(me: Principal, body: RequestBody): Promise<ItemRequest> {

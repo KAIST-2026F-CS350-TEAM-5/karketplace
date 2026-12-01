@@ -4,6 +4,7 @@ import { ConfigModule } from './config/config.module.js';
 import { InfrastructureModule } from './infrastructure/infrastructure.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ConversationsModule } from './modules/conversations/conversations.module.js';
+import { ExchangeModule } from './modules/exchange/exchange.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { ImagesModule } from './modules/images/images.module.js';
 import { ListingsModule } from './modules/listings/listings.module.js';
@@ -23,7 +24,8 @@ import { UsersModule } from './modules/users/users.module.js';
 		ListingsModule,
 		ImagesModule,
 		RequestsModule,
-		ConversationsModule
+		ConversationsModule,
+		ExchangeModule
 	]
 })
 export class AppModule {}

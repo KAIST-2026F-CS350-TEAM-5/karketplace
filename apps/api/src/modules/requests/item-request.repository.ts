@@ -54,6 +54,7 @@ export interface ActiveRequestQuery {
 export abstract class ItemRequestRepository {
 	abstract findById(id: string): Promise<ItemRequestRecord | null>;
 	abstract findManyByIds(ids: readonly string[]): Promise<ItemRequestRecord[]>;
+	abstract findByRequester(requesterId: string): Promise<ItemRequestRecord[]>;
 	/**
 	 * Stored ACTIVE and not past the deadline, filtered and in the order of `sort` (see the
 	 * `listRequests` route). VALIDATION on a bad cursor or one written for another sort.

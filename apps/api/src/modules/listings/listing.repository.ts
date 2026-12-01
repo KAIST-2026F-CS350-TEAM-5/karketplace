@@ -55,6 +55,7 @@ export interface ListingSearch {
 export abstract class ListingRepository {
 	abstract findById(id: string): Promise<ListingRecord | null>;
 	abstract findManyByIds(ids: readonly string[]): Promise<ListingRecord[]>;
+	abstract findByOwner(ownerId: string): Promise<ListingRecord[]>;
 	/** One keyset page; throws VALIDATION for a cursor that does not fit the sort. */
 	abstract search(query: ListingSearch): Promise<Page<ListingRecord>>;
 	abstract create(input: NewListing): Promise<ListingRecord>;

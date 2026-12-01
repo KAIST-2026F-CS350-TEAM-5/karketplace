@@ -43,6 +43,13 @@ export class PrismaListingRepository extends PrismaRepository implements Listing
 		return this.db.listing.findMany({ where: { id: { in: [...new Set(ids)] } } });
 	}
 
+	findByOwner(ownerId: string): Promise<ListingRecord[]> {
+		return this.db.listing.findMany({
+			where: { ownerId },
+			orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }]
+		});
+	}
+
 	async search(query: ListingSearch): Promise<Page<ListingRecord>> {
 		const order = ORDERS[query.sort];
 		const after = decodeCursor(query.cursor, order, query.sort);

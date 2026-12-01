@@ -38,6 +38,11 @@ export class PrismaListingRepository extends PrismaRepository implements Listing
 		return this.db.listing.findUnique({ where: { id } });
 	}
 
+	findManyByIds(ids: readonly string[]): Promise<ListingRecord[]> {
+		if (ids.length === 0) return Promise.resolve([]);
+		return this.db.listing.findMany({ where: { id: { in: [...new Set(ids)] } } });
+	}
+
 	async search(query: ListingSearch): Promise<Page<ListingRecord>> {
 		const order = ORDERS[query.sort];
 		const after = decodeCursor(query.cursor, order, query.sort);

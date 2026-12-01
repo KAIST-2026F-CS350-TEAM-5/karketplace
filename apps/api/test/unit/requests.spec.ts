@@ -105,6 +105,33 @@ function stored(fields: Partial<ItemRequestRow> = {}): ItemRequestRow {
 /** Yesterday's date in Korea, as the `DATE` column holds it. */
 const yesterday = () => utcMidnightOf(dayFromToday(-1));
 
+describe('FR-REQ-04: a student may reply to another student’s active request', () => {
+	it('allows an active request and keeps its state and events unchanged', async () => {
+		const request = stored();
+		expect(await state.lockForResponse(request.id, lee)).toMatchObject({
+			id: request.id,
+			status: 'ACTIVE'
+		});
+		expect(row(request.id)?.status).toBe('ACTIVE');
+		expect(app.events).toEqual([]);
+	});
+
+	it('refuses the requester, an expired request, and a hidden request', async () => {
+		const active = stored();
+		const expired = stored({ deadline: yesterday() });
+		const removed = stored({ status: 'REMOVED', closeReason: 'REMOVED' });
+		expect(await failure(state.lockForResponse(active.id, kim))).toMatchObject({
+			code: 'FORBIDDEN'
+		});
+		expect(await failure(state.lockForResponse(expired.id, lee))).toMatchObject({
+			code: 'CONFLICT'
+		});
+		expect(await failure(state.lockForResponse(removed.id, lee))).toMatchObject({
+			code: 'NOT_FOUND'
+		});
+	});
+});
+
 describe('SDD 5.4.2: a student opens a request by its id', () => {
 	it('reads any request that is not removed, whoever posted it', async () => {
 		const fulfilled = stored({ status: 'FULFILLED', closeReason: 'FULFILLED_BY_OWNER' });

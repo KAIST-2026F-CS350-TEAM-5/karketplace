@@ -174,5 +174,21 @@ export function isVisibleTo(
 
 export const REQUEST_MESSAGES = {
 	notFound: 'This request does not exist.',
-	removed: 'This request was removed and is no longer available.'
+	removed: 'This request was removed and is no longer available.',
+	ownRequest: 'You cannot respond to your own request.',
+	closed: 'This request is closed and no longer accepts responses.',
+	requesterBlocked: 'The requester cannot receive messages right now.'
 } as const;
+
+export function responseDecision(
+	request: { requesterId: string; status: RequestStatus },
+	responderId: string
+): { ok: true } | { ok: false; code: 'FORBIDDEN' | 'CONFLICT'; message: string } {
+	if (request.requesterId === responderId) {
+		return { ok: false, code: 'FORBIDDEN', message: REQUEST_MESSAGES.ownRequest };
+	}
+	if (request.status !== 'ACTIVE') {
+		return { ok: false, code: 'CONFLICT', message: REQUEST_MESSAGES.closed };
+	}
+	return { ok: true };
+}

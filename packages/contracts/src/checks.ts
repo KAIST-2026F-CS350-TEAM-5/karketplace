@@ -10,7 +10,14 @@ import type {
 	ResetPasswordInput,
 	VerifyEmailInput
 } from './auth.ts';
-import type { CurrentUser, ItemRequest, Listing } from './domain.ts';
+import type {
+	ConversationDetail,
+	ConversationSummary,
+	CurrentUser,
+	ItemRequest,
+	Listing,
+	Message
+} from './domain.ts';
 import type { SERVER_EVENT_TYPES, ServerEventType } from './events.ts';
 import type { IMAGE_UPLOAD_FIELD } from './limits.ts';
 import type {
@@ -27,6 +34,7 @@ import type {
 	REQUESTS_PATH,
 	RequestCommand,
 	RequestInput,
+	RequestResponse,
 	RequestSearch,
 	requestPath
 } from './request.ts';
@@ -197,6 +205,18 @@ export type ItemRequestResponsesMatchGateway = [
 	Assert<Same<RouteData<Routes['fulfillRequest']>, ItemRequest>>,
 	Assert<Same<RouteData<Routes['cancelRequest']>, ItemRequest>>,
 	Assert<Same<RouteData<Routes['removeRequest']>, ItemRequest>>
+];
+
+/* ------------------------------------------------------------------ conversations */
+
+export type ConversationWireContract = [
+	Assert<Same<RouteData<Routes['listConversations']>, ConversationSummary>>,
+	Assert<Same<RouteData<Routes['getConversation']>, ConversationDetail>>,
+	Assert<Same<RouteData<Routes['openListingConversation']>, RequestResponse>>,
+	Assert<Same<RouteData<Routes['respondToRequest']>, RequestResponse>>,
+	Assert<Same<RouteData<Routes['sendMessage']>, Message>>,
+	Assert<Sendable<{ body: string }, RouteBodyInput<Routes['sendMessage']>>>,
+	Assert<Sendable<{ message: string }, RouteBodyInput<Routes['respondToRequest']>>>
 ];
 
 /* ------------------------------------------------------------------ routeUrl queries */

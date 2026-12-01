@@ -52,6 +52,12 @@ export class PrismaItemRequestRepository extends PrismaRepository implements Ite
 		return row && toRecord(row);
 	}
 
+	async findManyByIds(ids: readonly string[]): Promise<ItemRequestRecord[]> {
+		if (ids.length === 0) return [];
+		const rows = await this.db.itemRequest.findMany({ where: { id: { in: [...new Set(ids)] } } });
+		return rows.map(toRecord);
+	}
+
 	async listActive(query: ActiveRequestQuery): Promise<Page<ItemRequestRecord>> {
 		const order = ORDERS[query.sort];
 		const after = decodeCursor(query.cursor, order, query.sort);

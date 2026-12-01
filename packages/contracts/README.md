@@ -29,8 +29,8 @@ responses are those of `listing.ts` and `domain.ts`, checked the same way), the 
 endpoints (their paths, inputs and responses are those of `request.ts` and `domain.ts`, checked the
 same way, as is the convention the web client's `changeRequest` relies on: each `RequestCommand`
 but `remove` is the POST route `<command>Request` at `<requestPath>/<command>`, and `remove` is
-the DELETE `removeRequest`) and the meeting proposal, arrangement response and transaction detail
-endpoints.
+the DELETE `removeRequest`), the conversation and request response endpoints, and the meeting
+proposal, arrangement response and transaction detail endpoints.
 
 Consumers import from `@karketplace/contracts`. TypeScript reads the source types; runtime
 imports use `dist`, built before the web app by the workspace's dependency order. `pnpm dev`

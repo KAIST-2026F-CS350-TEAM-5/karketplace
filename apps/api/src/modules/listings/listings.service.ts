@@ -3,7 +3,13 @@
  * changes (made by `ListingStateService`, which also holds the status changes no route makes yet).
  */
 import { Injectable } from '@nestjs/common';
-import type { Listing, ListingBody, ListingSearchQuery, UserSummary } from '@karketplace/contracts';
+import type {
+	Listing,
+	ListingBody,
+	ListingSearchQuery,
+	ListingSnippet,
+	UserSummary
+} from '@karketplace/contracts';
 import type { Principal } from '../../common/auth/auth.decorators.js';
 import { conflict, forbidden, notFound, validation } from '../../common/errors/app-error.js';
 import { EventBus } from '../../common/events/event-bus.js';
@@ -27,7 +33,7 @@ import {
 	type ListingContent,
 	type ListingRecord
 } from './listing.repository.js';
-import { toListingView } from './listings.views.js';
+import { toListingSnippet, toListingView } from './listings.views.js';
 
 function contentOf(body: ListingBody): ListingContent {
 	const price = body.exchangeType === 'SALE' ? body.price : null;
@@ -68,6 +74,22 @@ export class ListingsService {
 
 	async get(me: Principal, id: string): Promise<Listing> {
 		return this.toView(await this.getVisibleOrFail(id, me));
+	}
+
+	findById(id: string): Promise<ListingRecord | null> {
+		return this.listings.findById(id);
+	}
+
+	/** Internal summaries for callers that have already checked conversation membership. */
+	async snippets(ids: readonly string[]): Promise<Map<string, ListingSnippet>> {
+		const records = await this.listings.findManyByIds(ids);
+		const images = await this.attachments.imagesOf(records.map((record) => record.id));
+		return new Map(
+			records.map((record) => [
+				record.id,
+				toListingSnippet(record, images.get(record.id)?.[0]?.url ?? null)
+			])
+		);
 	}
 
 	@Transactional()

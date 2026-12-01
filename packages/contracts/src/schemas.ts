@@ -31,6 +31,7 @@ import {
 	LISTING_TITLE_MAX,
 	MAX_LISTING_IMAGES,
 	MAX_PRICE_KRW,
+	MESSAGE_MAX,
 	MIN_LISTING_IMAGES,
 	MODERATION_NOTE_MAX,
 	NAME_MAX,
@@ -395,6 +396,26 @@ export type LoginBody = v.InferOutput<typeof LoginSchema>;
 export type ResetPasswordBody = v.InferOutput<typeof ResetPasswordSchema>;
 export type ListingBody = v.InferOutput<typeof ListingSchema>;
 export type RequestBody = v.InferOutput<typeof RequestSchema>;
+
+export const RequestResponseSchema = form({
+	message: v.pipe(
+		requiredText(MESSAGE_MAX, 'Write a message.', 'Message is too long.'),
+		storable('Remove unsupported characters from the message.')
+	)
+});
+
+export const OpenListingConversationSchema = form({ listingId: id('Choose a listing.') });
+
+export const SendMessageSchema = form({
+	body: v.pipe(
+		requiredText(
+			MESSAGE_MAX,
+			'Write a message first.',
+			'Keep messages under ' + MESSAGE_MAX + ' characters.'
+		),
+		storable('Remove unsupported characters from the message.')
+	)
+});
 
 const optionalText = (max: number, message: string) =>
 	v.nullish(

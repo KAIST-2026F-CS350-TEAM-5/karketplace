@@ -161,6 +161,8 @@ export interface Message {
 	conversationId: Id;
 	/** `null` for system events (proposal accepted, completion, …). */
 	senderId: Id | null;
+	/** Participant who initiated a system notice, when applicable. */
+	actorId?: Id | null;
 	body: string;
 	createdAt: IsoDateTime;
 }

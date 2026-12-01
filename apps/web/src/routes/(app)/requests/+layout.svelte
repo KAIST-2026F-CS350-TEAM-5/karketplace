@@ -9,7 +9,7 @@
 {#if detail}
 	<div class="market-split">
 		<aside class="market-desktop" aria-label="Requests browser"><Browser sidebar /></aside>
-		<section aria-label="Request details">{@render children()}</section>
+		<section class="market-detail-panel" aria-label="Request details">{@render children()}</section>
 	</div>
 {:else}
 	{@render children()}

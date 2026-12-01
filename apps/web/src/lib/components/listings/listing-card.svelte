@@ -20,6 +20,7 @@
 		<h2 class="line-clamp-2 leading-snug font-semibold wrap-anywhere">
 			<a
 				href={detail}
+				data-sveltekit-reset={page.route.id === '/(app)/listings/[itemId]' ? false : undefined}
 				aria-current={page.params.itemId === listing.id ? 'page' : undefined}
 				class="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
 				>{listing.title}</a

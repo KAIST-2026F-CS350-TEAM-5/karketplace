@@ -356,6 +356,8 @@ model Message {
   seq             Int
   /// Null for system messages (proposal accepted, completion, ...).
   senderId        String?  @db.Uuid
+  /// Participant who initiated a system notice; senderId stays null.
+  actorId         String?  @db.Uuid
   clientMessageId String?  @db.Uuid
   body            String
   createdAt       DateTime @default(now()) @db.Timestamptz(3)

@@ -337,7 +337,14 @@ test('desktop listing details stay in place while the catalog scrolls', async ({
 		if (new URL(route.request().url()).pathname !== '/api/v1/listings') return route.fallback();
 		return route.fulfill({
 			json: {
-				data: Array.from({ length: 12 }, (_, i) => ({ ...lamp, id: 'scroll-item-' + i })),
+				data: [
+					...Array.from({ length: 11 }, (_, i) => ({
+						...lamp,
+						id: 'scroll-item-' + i,
+						title: 'Scroll item ' + i
+					})),
+					lamp
+				],
 				page: { nextCursor: null }
 			}
 		});
@@ -355,6 +362,12 @@ test('desktop listing details stay in place while the catalog scrolls', async ({
 		.poll(async () => Math.abs(((await details.boundingBox())?.y ?? 0) - (before?.y ?? 0)))
 		.toBeLessThanOrEqual(1);
 	await expect(details).toHaveCSS('overflow-y', 'auto');
+	const nextItem = page.getByRole('link', { name: lamp.title, exact: true });
+	await nextItem.scrollIntoViewIfNeeded();
+	const scrollBeforeSelection = await page.evaluate(() => window.scrollY);
+	await nextItem.click();
+	await expect(details.getByRole('heading', { name: lamp.title, level: 1 })).toBeVisible();
+	expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeSelection);
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect(details).toHaveCSS('position', 'static');
 });

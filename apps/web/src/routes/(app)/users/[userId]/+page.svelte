@@ -1,16 +1,23 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { createQuery } from '#lib/client/query.svelte.ts';
 	import { withSearchParams } from '#lib/client/search-params.ts';
 	import DesignIcon from '#lib/components/app/design-icon.svelte';
+	import Icon from '#lib/components/app/icon.svelte';
 	import PageHeader from '#lib/components/app/page-header.svelte';
 	import StatePanel from '#lib/components/app/state-panel.svelte';
 	import ReportDialog from '#lib/components/reports/report-dialog.svelte';
 	import ReviewList from '#lib/components/reviews/review-list.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
-	import { AlertIcon } from '#lib/icons.ts';
+	import { AlertIcon, ChevronLeftIcon } from '#lib/icons.ts';
+
+	function goBack() {
+		if (window.history.length > 1) window.history.back();
+		else void goto(resolve('/(app)/listings'));
+	}
 
 	const gateway = useGateway();
 	const userId = $derived(page.params.userId ?? '');
@@ -31,6 +38,10 @@
 <svelte:head><title>Profile · Karketplace</title></svelte:head>
 
 <div class="mx-auto max-w-3xl">
+	<Button variant="ghost" size="sm" class="mb-4 gap-1" onclick={goBack}>
+		<Icon icon={ChevronLeftIcon} class="size-4" />
+		Back
+	</Button>
 	{#if profile.current.status === 'ready'}
 		{@const person = profile.current.data}
 		<PageHeader title={person.displayName}>

@@ -25,6 +25,7 @@
 					resolve('/(app)/requests/[requestId]', { requestId: item.id }),
 					search
 				)}
+				data-sveltekit-reset={page.route.id === '/(app)/requests/[requestId]' ? false : undefined}
 				aria-current={page.params.requestId === item.id ? 'page' : undefined}
 				class="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
 				>{requestTitle(item)}</a

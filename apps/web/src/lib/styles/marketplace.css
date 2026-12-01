@@ -293,11 +293,20 @@
 	.market-thread {
 		display: flex;
 		min-width: 0;
-		min-height: min(70dvh, 40rem);
+		height: calc(100dvh - 6.5rem);
+		min-height: 0;
 		flex-direction: column;
 		overflow: hidden;
 		border-radius: 1.25rem;
 		background: var(--background);
+	}
+
+	.market-thread > :not(.market-thread-body) {
+		flex-shrink: 0;
+	}
+
+	.market-shell:has(.market-thread) .market-main {
+		padding-bottom: 1.5rem;
 	}
 
 	.market-history {
@@ -345,6 +354,10 @@
 	}
 
 	@media (min-width: 48rem) {
+		.market-thread {
+			height: calc(100dvh - 5.75rem);
+		}
+
 		.market-shell {
 			display: grid;
 			grid-template-columns: 5rem minmax(0, 1fr);
@@ -505,7 +518,7 @@
 	}
 
 	@media (min-width: 64rem) {
-		.market-listing-detail {
+		.market-detail-panel {
 			position: sticky;
 			top: 4.25rem;
 			max-height: calc(100dvh - 6rem);

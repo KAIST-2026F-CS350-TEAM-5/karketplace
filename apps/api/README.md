@@ -229,8 +229,8 @@ curl -i -b cookies.txt -X DELETE $api/requests/<request id>
 - **Restrictions.** POST_CONTENT (or ALL) blocks posting and editing with RESTRICTED. Fulfilling,
   canceling and removing stay allowed under any restriction, ALL included: they only take a
   request off the board.
-- **Responses.** The web client's response form posts to `POST /requests/:id/responses`; that
-  route does not exist yet and answers NOT_FOUND.
+- **Responses.** The web client's response form posts to `POST /requests/:id/responses`, which
+  opens or reuses the conversation with the requester (see Conversations and messages below).
 
 ## Conversations and messages
 
@@ -247,6 +247,11 @@ one transaction.
 | POST /conversations/:id/messages | Append text and advance the sender's read position.                                      |
 | PUT /conversations/:id/read      | Advance the caller's read position with an idempotent update.                            |
 | POST /requests/:id/responses     | Contact the requester with a message and return the conversation identifier.             |
+
+A send may carry a `clientMessageId` (a UUID the client keeps for its retries). A retry with the id
+of a message the sender already stored returns that message and stores nothing; the same id from
+the other participant answers CONFLICT, and the unique index on `(conversationId, clientMessageId)`
+backs this up.
 
 Conversation and message reads use the session identity and return only participant names and IDs.
 Inactive subjects stay readable by participants while new messages are locked. A communication

@@ -276,6 +276,23 @@ exchange and its listing. Repeating an already recorded confirmation returns the
 The exchange module exports an expiry service for the scheduled jobs to close elapsed proposals
 and reservations overdue by more than 24 hours.
 
+## Reviews and profiles
+
+Each participant may review the other once the exchange is completed. A review includes a
+one-to-five-star rating and an optional short comment. The API derives the recipient and their
+seller or buyer role from the transaction.
+
+| Method and path                | Behavior                                                             |
+| ------------------------------ | -------------------------------------------------------------------- |
+| POST /transactions/:id/reviews | Create one review by the caller for the other participant.           |
+| DELETE /reviews/:id            | Let the reviewer soft-delete their own review.                       |
+| GET /users/:id                 | Return public profile fields and separate seller and buyer averages. |
+| GET /users/:id/reviews         | Page through the person's non-deleted reviews.                       |
+
+Soft-deleted reviews disappear from profiles and averages immediately. The retention service
+purges their content after seven days and preserves the submission record so the one-review rule
+continues to hold.
+
 ## Scripts
 
 Run them with `pnpm --filter @karketplace/api <script>`, or `pnpm test:api` from the root.

@@ -27,6 +27,7 @@ export type AuditAction =
 	| 'listing.completedExternally'
 	| 'request.removed'
 	| 'request.removedByAdmin'
+	| 'review.submitted'
 	| 'restriction.created'
 	| 'restriction.lifted'
 	| 'report.contentRemoved'

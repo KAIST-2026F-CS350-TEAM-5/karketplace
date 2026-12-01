@@ -19,7 +19,7 @@ import type { Review } from '@karketplace/contracts';
 export abstract class ExchangeReviewsView {
 	/** Non-deleted reviews per transaction id, `createdAt` asc; transactions without any absent. */
 	abstract reviewsOf(transactionIds: readonly string[]): Promise<Map<string, Review[]>>;
-	/** Ids of these transactions the user has reviewed, soft-deleted reviews included. */
+	/** Ids of these transactions the user has reviewed, including reviews that were purged. */
 	abstract reviewedBy(reviewerId: string, transactionIds: readonly string[]): Promise<Set<string>>;
 }
 

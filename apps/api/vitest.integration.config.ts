@@ -6,6 +6,16 @@ export const TEST_DATABASE_URL =
 	process.env.TEST_DATABASE_URL ??
 	'postgresql://karketplace:karketplace@localhost:55432/karketplace_test';
 
+const testDatabase = URL.parse(TEST_DATABASE_URL);
+if (
+	!testDatabase ||
+	!['postgresql:', 'postgres:'].includes(testDatabase.protocol) ||
+	!['127.0.0.1', 'localhost', '[::1]'].includes(testDatabase.hostname) ||
+	testDatabase.pathname !== '/karketplace_test'
+) {
+	throw new Error('API integration tests require the local throwaway karketplace_test database.');
+}
+
 export default defineConfig({
 	// Use the contracts source directly, so tests need no `contracts` build first.
 	resolve: {

@@ -23,7 +23,7 @@ export async function resetDatabase(db: PrismaClient): Promise<void> {
 		SELECT tablename FROM pg_tables
 		WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
 	if (rows.length === 0) return;
-	const list = rows.map((r) => `"public"."${r.tablename}"`).join(', ');
+	const list = rows.map((r) => `"public"."${r.tablename.replaceAll('"', '""')}"`).join(', ');
 	await db.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
 }
 

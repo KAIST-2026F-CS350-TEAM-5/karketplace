@@ -28,10 +28,12 @@
 			aria-current={item.current ? 'page' : undefined}
 		>
 			{#if item.designIcon}<DesignIcon name={item.designIcon} active={item.current} />{/if}
-			<span class="market-nav-label wrap-anywhere">{item.shortLabel ?? item.label}</span>
+			<span class="market-nav-label wrap-anywhere"
+				>{mobile ? (item.shortLabel ?? item.label) : item.label}</span
+			>
 			{#if item.badge}
 				<span
-					class="min-w-4 rounded-full bg-background px-1 text-xs font-semibold text-primary"
+					class="market-nav-badge min-w-4 rounded-full bg-background px-1 text-xs font-semibold text-primary"
 					aria-hidden="true">{item.badge}</span
 				>
 			{/if}

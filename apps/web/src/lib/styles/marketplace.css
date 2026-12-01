@@ -347,28 +347,25 @@
 	@media (min-width: 48rem) {
 		.market-shell {
 			display: grid;
-			grid-template-columns: minmax(9.5rem, 16vw) minmax(0, 1fr);
+			grid-template-columns: 5rem minmax(0, 1fr);
+			transition: grid-template-columns 180ms ease;
 			grid-template-rows: auto 1fr;
 			align-items: start;
 			background: var(--muted);
 		}
 
-		.market-shell--compact {
-			grid-template-columns: 5rem minmax(0, 1fr);
-		}
-
-		.market-shell--compact .market-rail .market-nav-label {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
+		.market-shell:has(> .market-rail:hover),
+		.market-shell:has(> .market-rail :focus-visible) {
+			grid-template-columns: 12rem minmax(0, 1fr);
 		}
 
 		.market-rail {
 			position: sticky;
 			top: 0;
+			z-index: 30;
+			width: 100%;
+			min-width: 0;
+			overflow: hidden;
 			display: grid;
 			min-height: 100dvh;
 			grid-column: 1;
@@ -396,9 +393,40 @@
 			color: var(--primary-foreground);
 		}
 
-		.market-shell--compact .market-rail .market-nav-link {
-			justify-content: center;
-			padding-inline: 0.25rem;
+		.market-rail .market-nav-link {
+			overflow: hidden;
+			white-space: nowrap;
+		}
+
+		.market-rail .market-nav-label {
+			max-width: 0;
+			opacity: 0;
+			white-space: nowrap;
+			transition: opacity 120ms ease;
+		}
+
+		.market-rail:is(:hover, :has(:focus-visible)) .market-nav-label {
+			max-width: 10rem;
+			opacity: 1;
+		}
+
+		.market-rail .market-nav-badge {
+			position: absolute;
+			top: 0;
+			right: 0;
+		}
+
+		.market-rail:is(:hover, :has(:focus-visible)) .market-nav-badge {
+			position: static;
+			margin-inline-start: auto;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.market-shell,
+			.market-rail,
+			.market-rail .market-nav-label {
+				transition: none;
+			}
 		}
 
 		.market-rail .market-nav-link img {
@@ -477,6 +505,15 @@
 	}
 
 	@media (min-width: 64rem) {
+		.market-listing-detail {
+			position: sticky;
+			top: 4.25rem;
+			max-height: calc(100dvh - 6rem);
+			overflow-y: auto;
+			overscroll-behavior-y: contain;
+			border-radius: 1.25rem;
+		}
+
 		.market-split {
 			grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 1fr);
 		}

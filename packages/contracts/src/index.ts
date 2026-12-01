@@ -9,7 +9,7 @@
  * - `schemas.ts`: Valibot request schemas and `toFieldErrors`.
  * - `routes.ts`: the route model and the route table.
  * - `events.ts`: server-to-client WebSocket events.
- * - `time.ts`: calendar dates in the service time zone.
+ * - `time.ts`: calendar dates in the service time zone, and a `yyyy-mm-dd` day as a `Date`.
  */
 export * from './auth.ts';
 export * from './domain.ts';

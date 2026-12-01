@@ -10,7 +10,7 @@ import type {
 	ResetPasswordInput,
 	VerifyEmailInput
 } from './auth.ts';
-import type { CurrentUser, Listing } from './domain.ts';
+import type { CurrentUser, ItemRequest, Listing } from './domain.ts';
 import type { SERVER_EVENT_TYPES, ServerEventType } from './events.ts';
 import type { IMAGE_UPLOAD_FIELD } from './limits.ts';
 import type {
@@ -23,6 +23,13 @@ import type {
 	imagePath,
 	listingPath
 } from './listing.ts';
+import type {
+	REQUESTS_PATH,
+	RequestCommand,
+	RequestInput,
+	RequestSearch,
+	requestPath
+} from './request.ts';
 import {
 	routeUrl,
 	type Route,
@@ -134,6 +141,62 @@ export type ListingResponsesMatchGateway = [
 	Assert<Same<RouteData<Routes['removeListing']>, Listing>>,
 	Assert<Same<RouteData<Routes['completeListingExternally']>, Listing>>,
 	Assert<Same<RouteData<Routes['uploadImage']>, UploadedImage>>
+];
+
+/* ------------------------------------------------------------------ the web request client */
+
+/** The commands that are a POST at `<requestPath(id)>/<command>`: all but `remove`. */
+type PostedRequestCommand = Exclude<RequestCommand, 'remove'>;
+
+/**
+ * The request routes are at the paths `request.ts` builds and follow the convention the web
+ * gateway's `changeRequest(id, command)` is written to: each `RequestCommand` but `remove` is the
+ * route `<command>Request`, a POST at `<requestPath(id)>/<command>`, and `remove` is
+ * `removeRequest`, a DELETE at `requestPath(id)`. These rows check the route table's side only;
+ * which method and path the gateway sends at run time is its own code.
+ */
+export type ItemRequestPathsAreRoutePaths = [
+	Assert<Same<typeof REQUESTS_PATH, Routes['listRequests']['path']>>,
+	Assert<Same<typeof REQUESTS_PATH, Routes['createRequest']['path']>>,
+	Assert<Same<ReturnType<typeof requestPath>, PathOf<Routes['getRequest']['path']>>>,
+	Assert<Same<ReturnType<typeof requestPath>, PathOf<Routes['updateRequest']['path']>>>,
+	Assert<Same<ReturnType<typeof requestPath>, PathOf<Routes['removeRequest']['path']>>>,
+	Assert<
+		Never<
+			{
+				[C in PostedRequestCommand]: [
+					Same<`${ReturnType<typeof requestPath>}/${C}`, PathOf<Routes[`${C}Request`]['path']>>,
+					Same<Routes[`${C}Request`]['method'], 'POST'>
+				] extends [true, true]
+					? never
+					: C;
+			}[PostedRequestCommand]
+		>
+	>,
+	Assert<Same<Routes['listRequests']['method'], 'GET'>>,
+	Assert<Same<Routes['getRequest']['method'], 'GET'>>,
+	Assert<Same<Routes['createRequest']['method'], 'POST'>>,
+	Assert<Same<Routes['updateRequest']['method'], 'PATCH'>>,
+	Assert<Same<Routes['removeRequest']['method'], 'DELETE'>>
+];
+
+/** The request input and board search the web gateway sends are accepted by the route schemas. */
+export type ItemRequestRoutesAcceptGatewayInputs = [
+	Assert<Sendable<RequestInput, RouteBodyInput<Routes['createRequest']>>>,
+	Assert<Sendable<RequestInput, RouteBodyInput<Routes['updateRequest']>>>,
+	Assert<Sendable<RequestSearch, RouteQueryInput<Routes['listRequests']>>>
+];
+
+/** The data each request route answers is what the web gateway reads from it. */
+export type ItemRequestResponsesMatchGateway = [
+	Assert<Same<Routes['listRequests']['response'], 'page'>>,
+	Assert<Same<RouteData<Routes['listRequests']>, ItemRequest>>,
+	Assert<Same<RouteData<Routes['getRequest']>, ItemRequest>>,
+	Assert<Same<RouteData<Routes['createRequest']>, ItemRequest>>,
+	Assert<Same<RouteData<Routes['updateRequest']>, ItemRequest>>,
+	Assert<Same<RouteData<Routes['fulfillRequest']>, ItemRequest>>,
+	Assert<Same<RouteData<Routes['cancelRequest']>, ItemRequest>>,
+	Assert<Same<RouteData<Routes['removeRequest']>, ItemRequest>>
 ];
 
 /* ------------------------------------------------------------------ routeUrl queries */

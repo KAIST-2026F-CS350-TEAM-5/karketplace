@@ -17,7 +17,7 @@ roles and every business rule.
 | `routes.ts`                           | Route model, the route table, URL builders, the validation error body  |
 | `schemas.ts`                          | Valibot request schemas and `toFieldErrors`                            |
 | `events.ts`                           | Socket events: ids only, parsed with `parseServerEvent`                |
-| `time.ts`                             | Calendar dates in the service time zone (Korea time)                   |
+| `time.ts`                             | Calendar dates in Korea time; a `yyyy-mm-dd` day as a `Date` and back  |
 | `checks.ts`                           | Compile-time checks that the modules agree                             |
 
 A route entry names its method, path template, session requirement, success status, response
@@ -25,8 +25,12 @@ kind, request schemas and the error codes it may raise. Path parameters, the req
 query and the response data are typed from that entry. See `routes.ts` for the registration,
 sign-in and session endpoints (their paths are the `AUTH_PATHS` the web client uses, checked in
 `checks.ts`), the listing and photo endpoints (their paths, methods, upload field, inputs and
-responses are those of `listing.ts` and `domain.ts`, checked the same way) and the meeting
-proposal, arrangement response and transaction detail endpoints.
+responses are those of `listing.ts` and `domain.ts`, checked the same way), the item request
+endpoints (their paths, inputs and responses are those of `request.ts` and `domain.ts`, checked the
+same way, as is the convention the web client's `changeRequest` relies on: each `RequestCommand`
+but `remove` is the POST route `<command>Request` at `<requestPath>/<command>`, and `remove` is
+the DELETE `removeRequest`) and the meeting proposal, arrangement response and transaction detail
+endpoints.
 
 Consumers import from `@karketplace/contracts`. TypeScript reads the source types; runtime
 imports use `dist`, built before the web app by the workspace's dependency order. `pnpm dev`

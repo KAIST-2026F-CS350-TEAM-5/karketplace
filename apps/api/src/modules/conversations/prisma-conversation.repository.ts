@@ -103,6 +103,10 @@ export class PrismaConversationRepository
 		});
 	}
 
+	async lockById(id: string): Promise<void> {
+		await this.db.$queryRaw`SELECT id FROM "Conversation" WHERE id = ${id}::uuid FOR UPDATE`;
+	}
+
 	async allocateSeq(conversationId: string, now: Date): Promise<number> {
 		const updated = await this.db.conversation.update({
 			where: { id: conversationId },
@@ -166,6 +170,15 @@ export class PrismaConversationRepository
 export class PrismaMessageRepository extends PrismaRepository implements MessageRepository {
 	create(input: NewMessage): Promise<MessageRecord> {
 		return this.db.message.create({ data: input });
+	}
+
+	findByClientMessageId(
+		conversationId: string,
+		clientMessageId: string
+	): Promise<MessageRecord | null> {
+		return this.db.message.findUnique({
+			where: { conversationId_clientMessageId: { conversationId, clientMessageId } }
+		});
 	}
 
 	findByConversation(conversationId: string): Promise<MessageRecord[]> {

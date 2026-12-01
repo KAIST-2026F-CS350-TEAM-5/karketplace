@@ -742,7 +742,7 @@ export const routes = {
 		errors: ['NOT_FOUND']
 	}),
 
-	/** Appends the participant's text to an unlocked conversation and returns the stored message. */
+	/** Appends to an unlocked conversation or returns the sender's previously stored message. */
 	sendMessage: route<Message>()({
 		method: 'POST',
 		path: '/conversations/:id/messages',

@@ -41,6 +41,8 @@ export abstract class ConversationRepository {
 	abstract lockOpening(subject: ConversationSubjectRef, counterpartId: string): Promise<void>;
 	/** The conversation and both participant rows. */
 	abstract create(input: NewConversation): Promise<ConversationRecord>;
+	/** Serialize retry detection and the subsequent append with other message writes. */
+	abstract lockById(id: string): Promise<void>;
 	/**
 	 * Allocate the next `seq`: `lastSeq + 1` under the conversation row lock (held until the
 	 * transaction ends, so appends are totally ordered), bumping `lastMessageAt` and `updatedAt`.
@@ -68,12 +70,17 @@ export interface NewMessage {
 	conversationId: string;
 	seq: number;
 	senderId: string | null;
+	clientMessageId?: string | null;
 	body: string;
 	createdAt: Date;
 }
 
 export abstract class MessageRepository {
 	abstract create(input: NewMessage): Promise<MessageRecord>;
+	abstract findByClientMessageId(
+		conversationId: string,
+		clientMessageId: string
+	): Promise<MessageRecord | null>;
 	/** Every message of the conversation, `seq` asc. */
 	abstract findByConversation(conversationId: string): Promise<MessageRecord[]>;
 	/** The message with `seq = lastSeq` of each conversation (those with `lastSeq > 0`). One query. */

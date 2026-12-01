@@ -414,6 +414,7 @@ export const RequestResponseSchema = form({
 export const OpenListingConversationSchema = form({ listingId: id('Choose a listing.') });
 
 export const SendMessageSchema = form({
+	clientMessageId: v.optional(v.pipe(v.string(), v.uuid('Use a valid message identifier.'))),
 	body: v.pipe(
 		requiredText(
 			MESSAGE_MAX,

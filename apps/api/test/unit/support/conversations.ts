@@ -121,6 +121,8 @@ export class MemoryConversations extends ConversationRepository {
 		return conversation.lastSeq;
 	}
 
+	async lockById(): Promise<void> {}
+
 	participant(conversationId: string, userId: string): ParticipantRow | undefined {
 		return this.participants.find(
 			(p) => p.conversationId === conversationId && p.userId === userId
@@ -168,9 +170,24 @@ export class MemoryMessages extends MessageRepository {
 	readonly rows: MessageRecord[] = [];
 
 	async create(input: NewMessage): Promise<MessageRecord> {
-		const message: MessageRecord = { id: randomUUID(), ...input };
+		const message: MessageRecord = {
+			id: randomUUID(),
+			...input,
+			clientMessageId: input.clientMessageId ?? null
+		};
 		this.rows.push(message);
 		return message;
+	}
+
+	async findByClientMessageId(
+		conversationId: string,
+		clientMessageId: string
+	): Promise<MessageRecord | null> {
+		return (
+			this.rows.find(
+				(m) => m.conversationId === conversationId && m.clientMessageId === clientMessageId
+			) ?? null
+		);
 	}
 
 	async findByConversation(conversationId: string): Promise<MessageRecord[]> {

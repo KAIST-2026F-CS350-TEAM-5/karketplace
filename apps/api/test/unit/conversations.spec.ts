@@ -254,6 +254,29 @@ describe('FR-MSG-02: messages are stored in order and counted unread for the oth
 		expect(app.events.every((e) => e.name === 'message.sent')).toBe(true);
 	});
 
+	it('returns a retry to its original sender without saving or announcing another message', async () => {
+		const { conversationId } = await listingConversation();
+		const clientMessageId = '89351bbf-6992-4cd9-bdb1-c667f50f9a5c';
+		app.events.length = 0;
+
+		const first = await messages.send(
+			kim,
+			conversationId,
+			'Is it still available?',
+			clientMessageId
+		);
+		expect(
+			await messages.send(kim, conversationId, 'Is it still available?', clientMessageId)
+		).toEqual(first);
+		expect(
+			await failure(messages.send(ownerMe, conversationId, 'Reply', clientMessageId))
+		).toMatchObject({
+			code: 'CONFLICT'
+		});
+		expect(await app.messages.findByConversation(conversationId)).toHaveLength(1);
+		expect(app.events.map((event) => event.name)).toEqual(['message.sent']);
+	});
+
 	it('counts the other side’s messages unread until the reader marks the conversation read', async () => {
 		const { conversationId } = await listingConversation();
 		await messages.send(kim, conversationId, 'One');

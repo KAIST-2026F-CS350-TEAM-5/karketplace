@@ -55,7 +55,7 @@ export class ConversationsController {
 		@IdParam('id') id: string,
 		@ValidBody() body: RouteBodyOutput<typeof routes.sendMessage>
 	): Promise<EndpointReturn<typeof routes.sendMessage>> {
-		return this.messages.send(me, id, body.body);
+		return this.messages.send(me, id, body.body, body.clientMessageId);
 	}
 
 	/** `POST /requests/:id/responses`: here because a Request Response creates a conversation. */

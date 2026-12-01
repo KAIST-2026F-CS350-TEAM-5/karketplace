@@ -8,7 +8,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Message } from '@karketplace/contracts';
 import type { Principal } from '../../common/auth/auth.decorators.js';
-import { AppError } from '../../common/errors/app-error.js';
+import { AppError, conflict } from '../../common/errors/app-error.js';
 import { EventBus } from '../../common/events/event-bus.js';
 import { Transactional } from '../../common/persistence/transactional.js';
 import { ConversationQueryService } from './conversation-query.service.js';
@@ -35,11 +35,25 @@ export class MessageService {
 	 * read position at it, and `message.sent` (→ MESSAGE notification, `message.created`).
 	 */
 	@Transactional()
-	async send(me: Principal, conversationId: string, body: string): Promise<Message> {
+	async send(
+		me: Principal,
+		conversationId: string,
+		body: string,
+		clientMessageId?: string
+	): Promise<Message> {
 		const conversation = await this.query.assertParticipant(conversationId, me.id);
+		const retryId = clientMessageId?.toLowerCase() ?? null;
+		if (retryId) {
+			await this.conversations.lockById(conversation.id);
+			const stored = await this.messages.findByClientMessageId(conversation.id, retryId);
+			if (stored) {
+				if (stored.senderId !== me.id) throw conflict('Use a new message identifier.');
+				return toMessageView(stored);
+			}
+		}
 		const verdict = sendDecision(await this.query.lockFor(conversation, me.id));
 		if (!verdict.ok) throw new AppError(verdict.code, verdict.message);
-		const message = await this.append(conversation.id, me.id, body);
+		const message = await this.append(conversation.id, me.id, body, retryId);
 		await this.events.publish('message.sent', {
 			conversationId: conversation.id,
 			messageId: message.id,
@@ -73,7 +87,8 @@ export class MessageService {
 	async append(
 		conversationId: string,
 		senderId: string | null,
-		body: string
+		body: string,
+		clientMessageId: string | null = null
 	): Promise<MessageRecord> {
 		const now = new Date();
 		const seq = await this.conversations.allocateSeq(conversationId, now);
@@ -81,6 +96,7 @@ export class MessageService {
 			conversationId,
 			seq,
 			senderId,
+			clientMessageId,
 			body,
 			createdAt: now
 		});

@@ -350,19 +350,21 @@ model ConversationParticipant {
 }
 
 model Message {
-  id             String   @id @default(uuid()) @db.Uuid
-  conversationId String   @db.Uuid
+  id              String   @id @default(uuid()) @db.Uuid
+  conversationId  String   @db.Uuid
   /// 1, 2, 3, ... within the conversation.
-  seq            Int
+  seq             Int
   /// Null for system messages (proposal accepted, completion, ...).
-  senderId       String?  @db.Uuid
-  body           String
-  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  senderId        String?  @db.Uuid
+  clientMessageId String?  @db.Uuid
+  body            String
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender       User?        @relation("MessageSender", fields: [senderId], references: [id])
 
   @@unique([conversationId, seq])
+  @@unique([conversationId, clientMessageId])
 }
 
 // ----------------------------------------------------------------------------- exchange

@@ -57,6 +57,9 @@ test('FR-MSG-02 requires text and derives the sender from the session', () => {
 	assert.deepEqual(v.parse(body, { body: ' Hello ', senderId: 'other' }), { body: 'Hello' });
 	assert.equal(v.safeParse(body, { body: '   ' }).success, false);
 	assert.equal(v.safeParse(body, { body: 'a'.repeat(1001) }).success, false);
+	const clientMessageId = '89351bbf-6992-4cd9-bdb1-c667f50f9a5c';
+	assert.equal(v.parse(body, { body: 'Hello', clientMessageId }).clientMessageId, clientMessageId);
+	assert.equal(v.safeParse(body, { body: 'Hello', clientMessageId: 'other' }).success, false);
 });
 
 test('FR-REQ-04: request responses return a field error for a blank message', () => {

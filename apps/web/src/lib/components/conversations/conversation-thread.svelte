@@ -3,6 +3,7 @@
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { MESSAGE_MAX, type ConversationDetail } from '@karketplace/contracts';
 	import { createAction } from '#lib/client/action.svelte.ts';
+	import { createClientMessageId } from '#lib/client/client-message-id.ts';
 	import { privateQueryKey } from '#lib/client/query.svelte.ts';
 	import FormAlert from '#lib/components/app/form-alert.svelte';
 	import FormField from '#lib/components/app/form-field.svelte';
@@ -84,7 +85,8 @@
 			field?.focus();
 			return;
 		}
-		if (attempt?.body !== input) attempt = { body: input, clientMessageId: crypto.randomUUID() };
+		if (attempt?.body !== input)
+			attempt = { body: input, clientMessageId: createClientMessageId() };
 		followsLatest = true;
 		const result = await send.submit(thread.id, attempt);
 		if (result?.ok) {

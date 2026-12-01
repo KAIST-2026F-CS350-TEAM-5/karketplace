@@ -8,6 +8,9 @@ import { ExchangeModule } from './modules/exchange/exchange.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { ImagesModule } from './modules/images/images.module.js';
 import { ListingsModule } from './modules/listings/listings.module.js';
+import { ModerationModule } from './modules/moderation/moderation.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { RealtimeModule } from './modules/realtime/realtime.module.js';
 import { RequestsModule } from './modules/requests/requests.module.js';
 import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -27,7 +30,10 @@ import { UsersModule } from './modules/users/users.module.js';
 		RequestsModule,
 		ConversationsModule,
 		ExchangeModule,
-		ReviewsModule
+		ReviewsModule,
+		ModerationModule,
+		NotificationsModule,
+		RealtimeModule
 	]
 })
 export class AppModule {}

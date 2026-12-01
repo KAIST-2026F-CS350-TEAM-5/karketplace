@@ -93,14 +93,7 @@
 		const notifications = [QUERY_ROOT, account, 'notifications'];
 		const counts = [QUERY_ROOT, account, 'unread-counts'];
 		const reports = [QUERY_ROOT, account, 'reports'];
-		const refresh = () => {
-			void client.invalidateQueries({ queryKey: conversations });
-			void client.invalidateQueries({ queryKey: transactions });
-			void client.invalidateQueries({ queryKey: activity });
-			void client.invalidateQueries({ queryKey: notifications });
-			void client.invalidateQueries({ queryKey: counts });
-			void client.invalidateQueries({ queryKey: reports });
-		};
+		const refresh = () => void client.invalidateQueries({ queryKey: [QUERY_ROOT, account] });
 		return subscribeMarketplaceUpdates(
 			untrack(() => resolve('/').replace(/\/$/, '') + '/ws'),
 			(event) => {
@@ -120,6 +113,20 @@
 					void client.invalidateQueries({ queryKey: [...transactions, event.transactionId] });
 					void client.invalidateQueries({ queryKey: activity });
 				}
+				if (event.type === 'listing.updated') {
+					void client.invalidateQueries({ queryKey: [QUERY_ROOT, account, 'listings'] });
+					void client.invalidateQueries({
+						queryKey: [QUERY_ROOT, account, 'listing', event.listingId]
+					});
+					void client.invalidateQueries({ queryKey: activity });
+				}
+				if (event.type === 'request.updated') {
+					void client.invalidateQueries({ queryKey: [QUERY_ROOT, account, 'requests'] });
+					void client.invalidateQueries({
+						queryKey: [QUERY_ROOT, account, 'request', event.requestId]
+					});
+					void client.invalidateQueries({ queryKey: activity });
+				}
 				if (event.type === 'report.updated') void client.invalidateQueries({ queryKey: reports });
 				if (event.type === 'notification.created' || event.type === 'unread.changed')
 					void client.invalidateQueries({ queryKey: notifications });
@@ -130,7 +137,8 @@
 				)
 					void client.invalidateQueries({ queryKey: counts });
 			},
-			refresh
+			refresh,
+			() => void gateway.refreshSession()
 		);
 	});
 </script>

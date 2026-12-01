@@ -67,6 +67,16 @@ export class RequestsService {
 		return this.toView(request);
 	}
 
+	/** Internal record for notification text and report target checks. */
+	findById(id: string): Promise<ItemRequestRecord | null> {
+		return this.requests.findById(id);
+	}
+
+	/** Internal records for the administrator's report previews. */
+	findManyByIds(ids: readonly string[]): Promise<ItemRequestRecord[]> {
+		return this.requests.findManyByIds(ids);
+	}
+
 	/** Internal subject summaries as of the same instant for the whole conversation page. */
 	async snippets(ids: readonly string[]): Promise<Map<string, RequestSnippet>> {
 		const records = await this.requests.findManyByIds(ids);

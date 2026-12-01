@@ -464,8 +464,16 @@ export const ReviewSchema = v.object({
 		v.minValue(REVIEW_RATING_MIN, CHOOSE_RATING),
 		v.maxValue(REVIEW_RATING_MAX, CHOOSE_RATING)
 	),
-	comment: optionalText(REVIEW_COMMENT_MAX, 'The comment is too long.')
+	comment: v.pipe(
+		optionalText(REVIEW_COMMENT_MAX, 'The comment is too long.'),
+		v.check(
+			(value) => value === null || !value.includes('\u0000'),
+			'Remove unsupported characters from the comment.'
+		)
+	)
 });
+
+export type ReviewBody = v.InferOutput<typeof ReviewSchema>;
 
 export const ReportSchema = v.pipe(
 	v.object({

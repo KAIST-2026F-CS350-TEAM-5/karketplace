@@ -1,0 +1,20 @@
+# A throwaway PostgreSQL for the integration tests: `pnpm --filter @karketplace/api test:db:up`.
+# It listens on 55432, so it never collides with the compose stack or a local PostgreSQL.
+# The data lives in memory and is gone when the container stops.
+name: karketplace-test
+services:
+  postgres:
+    image: docker.io/library/postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: karketplace
+      POSTGRES_PASSWORD: karketplace
+      POSTGRES_DB: karketplace_test
+    ports:
+      - '127.0.0.1:55432:5432'
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U karketplace -d karketplace_test']
+      interval: 1s
+      timeout: 3s
+      retries: 30

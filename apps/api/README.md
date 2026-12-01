@@ -333,18 +333,27 @@ the same dataset.
 
 Run them with `pnpm --filter @karketplace/api <script>`, or `pnpm test:api` from the root.
 
-| Script        | What it does                                                                    |
-| ------------- | ------------------------------------------------------------------------------- |
-| `start:dev`   | Generate the Prisma client, then run the API from `src` with reload (`.env`).   |
-| `build`       | Generate the Prisma client, then compile `src` to `dist` with the Nest CLI.     |
-| `start`       | Run the compiled API from `dist` (needs `build` and the contracts build).       |
-| `check`       | Generate the Prisma client, then type-check `src`, `test` and the config files. |
-| `test`        | Unit tests (`test/unit/**/*.spec.ts`, Vitest); no database or other services.   |
-| `test:watch`  | The same in watch mode.                                                         |
-| `db:generate` | Generate the Prisma client into `src/generated/prisma` (not committed).         |
-| `db:deploy`   | Apply the pending migrations to `DATABASE_URL`.                                 |
-| `db:migrate`  | Create a migration from changes to `prisma/schema.prisma` and apply it.         |
-| `admin:grant` | `admin:grant <email>` makes a verified account an administrator; needs `build`. |
+| Script             | What it does                                                                             |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| `start:dev`        | Generate the Prisma client, then run the API from `src` with reload (`.env`).            |
+| `build`            | Generate the Prisma client, then compile `src` to `dist` with the Nest CLI.              |
+| `start`            | Run the compiled API from `dist` (needs `build` and the contracts build).                |
+| `check`            | Generate the Prisma client, then type-check `src`, `test` and the config files.          |
+| `test`             | Unit tests (`test/unit/**/*.spec.ts`, Vitest); no database or other services.            |
+| `test:watch`       | The same in watch mode.                                                                  |
+| `test:integration` | Integration tests (`test/integration/**/*.spec.ts`) on PostgreSQL (`TEST_DATABASE_URL`). |
+| `test:db:up`       | Start the throwaway PostgreSQL of `compose.test.yaml` on port 55432.                     |
+| `test:db:down`     | Stop it; its data is gone.                                                               |
+| `db:generate`      | Generate the Prisma client into `src/generated/prisma` (not committed).                  |
+| `db:deploy`        | Apply the pending migrations to `DATABASE_URL`.                                          |
+| `db:migrate`       | Create a migration from changes to `prisma/schema.prisma` and apply it.                  |
+| `admin:grant`      | `admin:grant <email>` makes a verified account an administrator; needs `build`.          |
+
+The integration tests need a PostgreSQL. Locally, `test:db:up` starts one in Docker on port 55432,
+`pnpm test:api:integration` from the root applies the migrations to it and runs the suites, and
+`test:db:down` removes it. They cover what the unit tests' in-memory stand-ins cannot: message
+order under concurrent sends, the unread queries, the advisory lock on opening a conversation and
+the item request row lock. CI runs them against its PostgreSQL service after the migration checks.
 
 ## Configuration
 

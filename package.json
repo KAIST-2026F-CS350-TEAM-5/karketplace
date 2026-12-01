@@ -24,7 +24,8 @@
 		"fmt": "oxfmt --write .",
 		"fmt:check": "oxfmt --check .",
 		"test:unit": "pnpm --filter @karketplace/contracts build && pnpm --filter @karketplace/contracts test:unit && pnpm --filter @karketplace/web test:unit",
-		"test:api": "pnpm --filter @karketplace/api test"
+		"test:api": "pnpm --filter @karketplace/api test",
+		"test:api:integration": "pnpm --filter @karketplace/api test:integration"
 	},
 	"devDependencies": {
 		"oxfmt": "0.78.0"

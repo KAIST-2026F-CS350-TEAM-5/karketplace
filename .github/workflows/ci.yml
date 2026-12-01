@@ -94,6 +94,10 @@ jobs:
           prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
         env:
           DATABASE_URL: postgresql://karketplace:karketplace@localhost:5432/karketplace
+      - name: Run the API integration tests against the migrated database
+        run: pnpm test:api:integration
+        env:
+          TEST_DATABASE_URL: postgresql://karketplace:karketplace@localhost:5432/karketplace
 
   images:
     name: Container images

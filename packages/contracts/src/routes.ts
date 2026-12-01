@@ -28,10 +28,13 @@
 import type * as v from 'valibot';
 import type {
 	AppNotification,
+	ConversationDetail,
+	ConversationSummary,
 	CurrentUser,
 	Id,
 	ItemRequest,
 	Listing,
+	Message,
 	MyActivity,
 	PublicProfile,
 	Report,
@@ -49,6 +52,7 @@ import {
 	ListingSchema,
 	ListingSearchQuerySchema,
 	LoginSchema,
+	OpenListingConversationSchema,
 	PageQuerySchema,
 	ProposalSchema,
 	RegisterSchema,
@@ -56,11 +60,13 @@ import {
 	ReportListQuerySchema,
 	ReportSchema,
 	RequestListQuerySchema,
+	RequestResponseSchema,
 	RequestSchema,
 	ResetPasswordSchema,
 	ResolveReportSchema,
 	RestrictionSchema,
 	ReviewSchema,
+	SendMessageSchema,
 	VerifyEmailSchema,
 	toFieldErrors,
 	type IssueLike
@@ -674,6 +680,76 @@ export const routes = {
 		status: 200,
 		response: 'data',
 		errors: ['NOT_FOUND', 'FORBIDDEN', 'CONFLICT']
+	}),
+
+	/** Creates or reuses a conversation and stores the response in the same transaction. */
+	respondToRequest: route<{ conversationId: Id }>()({
+		method: 'POST',
+		path: '/requests/:id/responses',
+		auth: 'user',
+		status: 201,
+		response: 'data',
+		body: RequestResponseSchema,
+		validation: { message: 'Write a short message to the requester.', fieldErrors: true },
+		errors: ['VALIDATION', 'NOT_FOUND', 'FORBIDDEN', 'CONFLICT', 'RESTRICTED']
+	}),
+
+	/* =============================================================== conversations */
+
+	/** Only the caller's conversations, newest activity first, with their unread counts. */
+	listConversations: route<ConversationSummary>()({
+		method: 'GET',
+		path: '/conversations',
+		auth: 'user',
+		status: 200,
+		response: 'page',
+		query: PageQuerySchema,
+		validation: { message: 'Check the list options.', fieldErrors: false },
+		errors: ['VALIDATION']
+	}),
+
+	/** Opens a conversation on an available listing or returns an existing one with 200. */
+	openListingConversation: route<{ conversationId: Id }>()({
+		method: 'POST',
+		path: '/conversations',
+		auth: 'user',
+		status: 201,
+		response: 'data',
+		body: OpenListingConversationSchema,
+		validation: { message: 'Choose a listing.', fieldErrors: false },
+		errors: ['VALIDATION', 'NOT_FOUND', 'FORBIDDEN', 'CONFLICT', 'RESTRICTED']
+	}),
+
+	/** Participant-only conversation and its message history in sequence order. */
+	getConversation: route<ConversationDetail>()({
+		method: 'GET',
+		path: '/conversations/:id',
+		auth: 'user',
+		status: 200,
+		response: 'data',
+		errors: ['NOT_FOUND']
+	}),
+
+	/** Moves the caller's read position forward. Repeating the operation is safe. */
+	markConversationRead: route<null>()({
+		method: 'PUT',
+		path: '/conversations/:id/read',
+		auth: 'user',
+		status: 204,
+		response: 'none',
+		errors: ['NOT_FOUND']
+	}),
+
+	/** Appends the participant's text to an unlocked conversation and returns the stored message. */
+	sendMessage: route<Message>()({
+		method: 'POST',
+		path: '/conversations/:id/messages',
+		auth: 'user',
+		status: 201,
+		response: 'data',
+		body: SendMessageSchema,
+		validation: { message: 'Write a message first.', fieldErrors: false },
+		errors: ['VALIDATION', 'NOT_FOUND', 'RESTRICTED', 'CONFLICT']
 	}),
 
 	proposeExchange: route<TransactionDetail>()({

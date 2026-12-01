@@ -232,6 +232,27 @@ curl -i -b cookies.txt -X DELETE $api/requests/<request id>
 - **Responses.** The web client's response form posts to `POST /requests/:id/responses`; that
   route does not exist yet and answers NOT_FOUND.
 
+## Conversations and messages
+
+Verified users can open a private conversation from a listing or respond to an active item request.
+Opening a listing conversation returns 201 on creation and 200 when the same pair already has one.
+A request response creates or reuses the conversation and appends its first or subsequent message in
+one transaction.
+
+| Method and path                  | Behavior                                                                                 |
+| -------------------------------- | ---------------------------------------------------------------------------------------- |
+| GET /conversations               | The caller's conversations, newest activity first, with unread counts and keyset paging. |
+| POST /conversations              | Open a listing conversation with a listing identifier.                                   |
+| GET /conversations/:id           | Participant-only details and messages in sequence order.                                 |
+| POST /conversations/:id/messages | Append text and advance the sender's read position.                                      |
+| PUT /conversations/:id/read      | Advance the caller's read position with an idempotent update.                            |
+| POST /requests/:id/responses     | Contact the requester with a message and return the conversation identifier.             |
+
+Conversation and message reads use the session identity and return only participant names and IDs.
+Inactive subjects stay readable by participants while new messages are locked. A communication
+restriction blocks sends by the affected student or messages to the affected counterpart. Domain
+events carry identifiers and are delivered after the database transaction commits.
+
 ## Scripts
 
 Run them with `pnpm --filter @karketplace/api <script>`, or `pnpm test:api` from the root.

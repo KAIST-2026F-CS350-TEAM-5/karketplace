@@ -19,6 +19,6 @@ import { RequestsService } from './requests.service.js';
 		RequestStateService,
 		{ provide: ItemRequestRepository, useClass: PrismaItemRequestRepository }
 	],
-	exports: [RequestStateService]
+	exports: [RequestsService, RequestStateService]
 })
 export class RequestsModule {}

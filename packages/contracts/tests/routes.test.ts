@@ -42,6 +42,32 @@ test('a query string leaves out undefined, null and empty values', () => {
 	);
 });
 
+test('FR-MSG-01/02 and FR-REQ-04 use the conversation and request response paths', () => {
+	assert.equal(routes.openListingConversation.path, routes.listConversations.path);
+	assert.equal(routes.openListingConversation.method, 'POST');
+	assert.equal(buildPath(routes.getConversation, { id: 'chat' }), '/conversations/chat');
+	assert.equal(buildPath(routes.sendMessage, { id: 'chat' }), '/conversations/chat/messages');
+	assert.equal(buildPath(routes.markConversationRead, { id: 'chat' }), '/conversations/chat/read');
+	assert.equal(routes.markConversationRead.status, 204);
+	assert.equal(buildPath(routes.respondToRequest, { id: 'item' }), '/requests/item/responses');
+});
+
+test('FR-MSG-02 requires text and derives the sender from the session', () => {
+	const { body } = routes.sendMessage;
+	assert.deepEqual(v.parse(body, { body: ' Hello ', senderId: 'other' }), { body: 'Hello' });
+	assert.equal(v.safeParse(body, { body: '   ' }).success, false);
+	assert.equal(v.safeParse(body, { body: 'a'.repeat(1001) }).success, false);
+});
+
+test('FR-REQ-04: request responses return a field error for a blank message', () => {
+	const route = routes.respondToRequest;
+	const result = v.safeParse(route.body, { message: '  ' });
+	assert.equal(result.success, false);
+	assert.deepEqual(validationErrorBody(route, result.issues).fieldErrors, {
+		message: 'Write a message.'
+	});
+});
+
 const listParts = {
 	method: 'GET',
 	path: '/things/:id/parts',

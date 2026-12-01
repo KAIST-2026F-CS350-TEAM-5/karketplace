@@ -1,4 +1,4 @@
-import type { ItemRequest, UserSummary } from '@karketplace/contracts';
+import type { ItemRequest, RequestSnippet, UserSummary } from '@karketplace/contracts';
 import type { ItemRequestRecord } from './item-request.repository.js';
 import { effectiveState } from './request.policy.js';
 
@@ -22,5 +22,15 @@ export function toItemRequestView(
 		closeReason: state.closeReason,
 		createdAt: record.createdAt.toISOString(),
 		updatedAt: record.updatedAt.toISOString()
+	};
+}
+
+export function toRequestSnippet(record: ItemRequestRecord, now: Date): RequestSnippet {
+	return {
+		id: record.id,
+		title: record.title,
+		description: record.description,
+		status: effectiveState(record, now).status,
+		requesterId: record.requesterId
 	};
 }

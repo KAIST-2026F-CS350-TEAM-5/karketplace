@@ -7,7 +7,8 @@ import {
 	serviceToday,
 	type ItemRequest,
 	type RequestBody,
-	type RequestListQuery
+	type RequestListQuery,
+	type RequestSnippet
 } from '@karketplace/contracts';
 import type { Principal } from '../../common/auth/auth.decorators.js';
 import { notFound } from '../../common/errors/app-error.js';
@@ -23,7 +24,7 @@ import {
 } from './item-request.repository.js';
 import { RequestStateService } from './request-state.service.js';
 import { isVisibleTo, REQUEST_MESSAGES } from './request.policy.js';
-import { toItemRequestView } from './requests.views.js';
+import { toItemRequestView, toRequestSnippet } from './requests.views.js';
 
 /** The validated body as stored content (the schema already turned blanks into `null`). */
 function contentOf(body: RequestBody): ItemRequestContent {
@@ -64,6 +65,13 @@ export class RequestsService {
 		if (!request) throw notFound(REQUEST_MESSAGES.notFound);
 		if (!isVisibleTo(request, me)) throw notFound(REQUEST_MESSAGES.removed);
 		return this.toView(request);
+	}
+
+	/** Internal subject summaries as of the same instant for the whole conversation page. */
+	async snippets(ids: readonly string[]): Promise<Map<string, RequestSnippet>> {
+		const records = await this.requests.findManyByIds(ids);
+		const now = new Date();
+		return new Map(records.map((record) => [record.id, toRequestSnippet(record, now)]));
 	}
 
 	/** `createRequest`: guard POST_CONTENT, then an ACTIVE request. */

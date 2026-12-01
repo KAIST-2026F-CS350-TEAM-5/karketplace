@@ -24,6 +24,6 @@ import { PrismaListingRepository } from './prisma-listing.repository.js';
 		ListingLifecycle,
 		{ provide: ListingRepository, useClass: PrismaListingRepository }
 	],
-	exports: [ListingStateService, ListingLifecycle]
+	exports: [ListingsService, ListingStateService, ListingLifecycle]
 })
 export class ListingsModule {}

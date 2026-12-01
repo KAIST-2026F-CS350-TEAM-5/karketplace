@@ -3,6 +3,7 @@ import { CommonModule } from './common/common.module.js';
 import { ConfigModule } from './config/config.module.js';
 import { InfrastructureModule } from './infrastructure/infrastructure.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { ConversationsModule } from './modules/conversations/conversations.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { ImagesModule } from './modules/images/images.module.js';
 import { ListingsModule } from './modules/listings/listings.module.js';
@@ -21,7 +22,8 @@ import { UsersModule } from './modules/users/users.module.js';
 		UsersModule,
 		ListingsModule,
 		ImagesModule,
-		RequestsModule
+		RequestsModule,
+		ConversationsModule
 	]
 })
 export class AppModule {}

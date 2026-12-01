@@ -18,7 +18,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { serviceToday } from '@karketplace/contracts';
 import { AuditLogService } from '../../common/audit/audit-log.service.js';
 import type { Principal } from '../../common/auth/auth.decorators.js';
-import { conflict, forbidden, notFound } from '../../common/errors/app-error.js';
+import { AppError, conflict, forbidden, notFound } from '../../common/errors/app-error.js';
 import { EventBus } from '../../common/events/event-bus.js';
 import { Transactional } from '../../common/persistence/transactional.js';
 import { RestrictionPolicy } from '../users/restriction-policy.service.js';
@@ -33,6 +33,7 @@ import {
 	effectiveState,
 	isVisibleTo,
 	REQUEST_MESSAGES,
+	responseDecision,
 	SYSTEM_REQUEST_ACTOR,
 	type RequestAction,
 	type RequestActor,
@@ -171,7 +172,29 @@ export class RequestStateService {
 		return expired.length;
 	}
 
+	/** Holds the request row lock through the caller's transaction and its response message write. */
+	async lockForResponse(requestId: string, responder: Principal): Promise<ItemRequestRecord> {
+		const request = await this.lockVisible(requestId, responder);
+		const decision = responseDecision(
+			{ requesterId: request.requesterId, status: effectiveState(request, new Date()).status },
+			responder.id
+		);
+		if (!decision.ok) throw new AppError(decision.code, decision.message);
+		await this.restrictions.assertAllowed(responder.id, 'COMMUNICATE');
+		if (await this.restrictions.isBlocked(request.requesterId, 'COMMUNICATE')) {
+			throw forbidden(REQUEST_MESSAGES.requesterBlocked);
+		}
+		return request;
+	}
+
 	/* ---------- engine ---------- */
+
+	private async lockVisible(requestId: string, viewer: Principal): Promise<ItemRequestRecord> {
+		const request = await this.requests.lockById(requestId);
+		if (!request) throw notFound(REQUEST_MESSAGES.notFound);
+		if (!isVisibleTo(request, viewer)) throw notFound(REQUEST_MESSAGES.removed);
+		return request;
+	}
 
 	/**
 	 * Lock the row, then decide `action` for `me` on the request's effective state at `now`:
@@ -184,9 +207,7 @@ export class RequestStateService {
 		me: Principal,
 		now: Date
 	): Promise<{ request: ItemRequestRecord; move: RequestMove }> {
-		const request = await this.requests.lockById(requestId);
-		if (!request) throw notFound(REQUEST_MESSAGES.notFound);
-		if (!isVisibleTo(request, me)) throw notFound(REQUEST_MESSAGES.removed);
+		const request = await this.lockVisible(requestId, me);
 		const facts = { requesterId: request.requesterId, ...effectiveState(request, now) };
 		return { request, move: failUnlessMove(decide(action, facts, actorOf(me))) };
 	}

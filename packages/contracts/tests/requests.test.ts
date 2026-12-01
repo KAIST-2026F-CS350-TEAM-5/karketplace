@@ -299,7 +299,8 @@ test('FR-AUTH-07: every request route needs a signed-in student', () => {
 		'updateRequest',
 		'fulfillRequest',
 		'cancelRequest',
-		'removeRequest'
+		'removeRequest',
+		'respondToRequest'
 	]);
 	for (const name of names) assert.equal(routes[name as keyof typeof routes].auth, 'user', name);
 });

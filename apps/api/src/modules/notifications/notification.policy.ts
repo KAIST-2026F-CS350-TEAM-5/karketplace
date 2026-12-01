@@ -36,9 +36,15 @@ export function formatMeeting(at: Date): string {
 	return meetingFormat.format(at);
 }
 
-/** Message preview, shortened to 80 characters. */
+const characters = new Intl.Segmenter('en', { granularity: 'grapheme' });
+
+/**
+ * Message preview, shortened to 80 characters. Characters as a reader sees them (graphemes), so
+ * an emoji is never cut in half.
+ */
 export function messagePreview(text: string): string {
-	return text.length > 80 ? `${text.slice(0, 77)}…` : text;
+	const chars = Array.from(characters.segment(text), (s) => s.segment);
+	return chars.length > 80 ? `${chars.slice(0, 77).join('')}…` : text;
 }
 
 const DAY_MS = 86_400_000;

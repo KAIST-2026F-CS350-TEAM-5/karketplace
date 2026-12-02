@@ -19,7 +19,6 @@
 	let { children, navigation = [], actions, class: className }: Props = $props();
 	let menuOpen = $state(false);
 	const route = $derived(page.route.id ?? '');
-	const compact = $derived(/\/(?:conversations|account)(?:\/|$)|\/(?:edit|new)$/.test(route));
 	const focused = $derived(/\/(?:edit|new)$|\/(?:listings|requests|conversations)\/\[/.test(route));
 	// Release the mobile modal's focus and scroll lock after a desktop resize.
 	onMount(() => {
@@ -32,11 +31,7 @@
 	});
 </script>
 
-<div
-	class={navigation.length
-		? ['market-shell', compact && 'market-shell--compact']
-		: 'flex min-h-dvh flex-col'}
->
+<div class={navigation.length ? 'market-shell' : 'flex min-h-dvh flex-col'}>
 	<a
 		href="#main"
 		class="sr-only z-[60] rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"

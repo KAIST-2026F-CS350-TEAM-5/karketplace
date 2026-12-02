@@ -144,6 +144,8 @@ test('FR-REV-01–06: review a completed exchange, view its public rating and de
 	await page.getByRole('button', { name: 'Delete review' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Confirm deletion' }).click();
 	await expect(page.getByText('No reviews yet.')).toBeVisible();
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(page).toHaveURL(/\/transactions\/book-exchange$/);
 	await page.goto('/transactions/book-exchange/review');
 	await expect(page.getByRole('heading', { name: 'Review unavailable' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Post review' })).toHaveCount(0);

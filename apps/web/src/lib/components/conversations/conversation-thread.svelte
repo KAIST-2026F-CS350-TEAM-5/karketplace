@@ -100,7 +100,7 @@
 	}
 </script>
 
-<div class="flex min-h-0 flex-1 flex-col">
+<div class="market-thread-body flex min-h-0 flex-1 flex-col">
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (Make the scrollable history keyboard accessible.) -->
 	<div
 		bind:this={history}
@@ -111,27 +111,36 @@
 			const box = event.currentTarget;
 			followsLatest = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
 		}}
-		class="market-history max-h-[55dvh] min-h-48 flex-1 overflow-y-auto p-4"
+		class="market-history min-h-0 flex-1 overflow-y-auto p-4"
 	>
 		{#if thread.messages.length}
 			<ol class="space-y-4" aria-label="Messages">
 				{#each thread.messages as message (message.id)}
-					{@const own = message.senderId === viewerId}
+					{@const own = (message.senderId ?? message.actorId) === viewerId}
 					<li class="flex {own ? 'justify-end' : 'justify-start'}">
 						<div
 							data-own={own}
 							class="max-w-[90%] space-y-1 rounded-xl px-3 py-2 sm:max-w-[75%] {own
-								? 'bg-primary/10'
-								: 'bg-muted'}"
+								? 'bg-primary text-white'
+								: 'bg-white'}"
 						>
 							<p class="text-xs font-medium wrap-anywhere opacity-80">
-								{own ? 'You' : message.senderId ? counterpartName : 'Karketplace'}
+								{own
+									? 'You'
+									: message.senderId || message.actorId
+										? counterpartName
+										: 'Karketplace'}
 								·
 								<time datetime={message.createdAt}
 									>{messageTime.format(new Date(message.createdAt))}</time
 								>
 							</p>
-							<p class="text-sm wrap-anywhere whitespace-pre-wrap">{message.body}</p>
+							<p
+								class="text-sm wrap-anywhere whitespace-pre-wrap"
+								class:font-semibold={message.senderId === null}
+							>
+								{message.body}
+							</p>
 						</div>
 					</li>
 				{/each}
@@ -164,8 +173,19 @@
 							{id}
 							name="body"
 							placeholder="Type message…"
-							class="min-h-11 min-w-0 flex-1 rounded-[1.375rem] bg-muted"
+							class="max-h-[25dvh] min-h-11 min-w-0 flex-1 overflow-y-auto rounded-[1.375rem] bg-muted"
 							bind:value={body}
+							onkeydown={(event) => {
+								if (
+									event.key === 'Enter' &&
+									!event.shiftKey &&
+									!event.isComposing &&
+									event.keyCode !== 229
+								) {
+									event.preventDefault();
+									event.currentTarget.form?.requestSubmit();
+								}
+							}}
 							maxlength={MESSAGE_MAX}
 							required
 							readonly={send.pending}

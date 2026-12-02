@@ -303,6 +303,21 @@ describe('FR-MSG-02: messages are stored in order and counted unread for the oth
 		]);
 	});
 
+	it('preserves the actor of a system notice without changing its system sender', async () => {
+		const { conversationId } = await listingConversation();
+		const message = await messages.postSystemMessage(
+			conversationId,
+			'A meeting was proposed.',
+			owner.id
+		);
+		expect(message).toMatchObject({ senderId: null, actorId: owner.id });
+		const detail = await query.detail(conversationId, owner.id);
+		expect(detail.messages.find((item) => item.id === message.id)).toMatchObject({
+			senderId: null,
+			actorId: owner.id
+		});
+	});
+
 	it('posts a system message whatever the lock, unread for both participants', async () => {
 		const { listing, conversationId } = await listingConversation();
 		app.listings.rows.get(listing.id)!.status = 'COMPLETED';

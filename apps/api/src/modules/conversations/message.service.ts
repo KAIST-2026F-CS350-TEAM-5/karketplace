@@ -69,9 +69,13 @@ export class MessageService {
 	 * (→ `message.created` to both). NOT_FOUND if the conversation does not exist.
 	 */
 	@Transactional()
-	async postSystemMessage(conversationId: string, body: string): Promise<Message> {
+	async postSystemMessage(
+		conversationId: string,
+		body: string,
+		actorId: string | null = null
+	): Promise<Message> {
 		const conversation = await this.query.getOrFail(conversationId);
-		const message = await this.append(conversation.id, null, body);
+		const message = await this.append(conversation.id, null, body, null, actorId);
 		await this.events.publish('message.systemPosted', {
 			conversationId: conversation.id,
 			messageId: message.id,
@@ -88,7 +92,8 @@ export class MessageService {
 		conversationId: string,
 		senderId: string | null,
 		body: string,
-		clientMessageId: string | null = null
+		clientMessageId: string | null = null,
+		actorId: string | null = null
 	): Promise<MessageRecord> {
 		const now = new Date();
 		const seq = await this.conversations.allocateSeq(conversationId, now);
@@ -97,6 +102,7 @@ export class MessageService {
 			seq,
 			senderId,
 			clientMessageId,
+			actorId,
 			body,
 			createdAt: now
 		});

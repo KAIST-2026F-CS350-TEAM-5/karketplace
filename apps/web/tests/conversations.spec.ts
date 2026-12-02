@@ -64,7 +64,40 @@ test('FR-MSG-01–06: read, retry, live delivery, reconnect and thread closure @
 	await context.addCookies([
 		{ name: SESSION_COOKIE, value: 'conversation-fixture', url: baseURL, httpOnly: true }
 	]);
-	const thread = { ...initialThread, messages: [...initialThread.messages] };
+	const thread = {
+		...initialThread,
+		messages: [
+			{
+				...incoming,
+				id: 'own-proposal',
+				senderId: null,
+				actorId: owner.id,
+				body: 'You proposed a meeting time.'
+			},
+			{
+				...incoming,
+				id: 'other-proposal',
+				senderId: null,
+				actorId: buyer.id,
+				body: 'The other student proposed a meeting time.'
+			},
+			{
+				...incoming,
+				id: 'own-withdrawal',
+				senderId: null,
+				actorId: owner.id,
+				body: 'You withdrew your proposal.'
+			},
+			{
+				...incoming,
+				id: 'other-withdrawal',
+				senderId: null,
+				actorId: buyer.id,
+				body: 'The other student withdrew their proposal.'
+			},
+			...initialThread.messages
+		]
+	};
 	const sockets: WebSocketRoute[] = [];
 	const sends: { body: string; clientMessageId: string }[] = [];
 	let unread = 1;
@@ -122,10 +155,36 @@ test('FR-MSG-01–06: read, retry, live delivery, reconnect and thread closure @
 	).toHaveAttribute('href', '/listings/lamp');
 	const history = page.getByRole('log', { name: 'Message history' });
 	await expect(history).toContainText(incoming.body);
+	const ownNotice = history.getByText('You proposed a meeting time.', { exact: true });
+	const otherNotice = history.getByText('The other student proposed a meeting time.', {
+		exact: true
+	});
+	await expect(ownNotice).toHaveCSS('font-weight', '600');
+	await expect(ownNotice).toHaveCSS('color', 'rgb(255, 255, 255)');
+	await expect(ownNotice.locator('..')).toHaveAttribute('data-own', 'true');
+	await expect(otherNotice.locator('..')).toHaveAttribute('data-own', 'false');
+	await expect(otherNotice).toHaveCSS('font-weight', '600');
+	const ownWithdrawal = history.getByText('You withdrew your proposal.', { exact: true });
+	const otherWithdrawal = history.getByText('The other student withdrew their proposal.', {
+		exact: true
+	});
+	await expect(ownWithdrawal.locator('..')).toHaveAttribute('data-own', 'true');
+	await expect(ownWithdrawal).toHaveCSS('font-weight', '600');
+	await expect(ownWithdrawal).toHaveCSS('color', 'rgb(255, 255, 255)');
+	await expect(otherWithdrawal.locator('..')).toHaveAttribute('data-own', 'false');
+	await expect(otherWithdrawal).toHaveCSS('font-weight', '600');
 	await expect.poll(() => readAttempts).toBe(1);
 	await expect.poll(() => sockets.length).toBe(1);
 
 	const composer = page.getByRole('textbox', { name: 'Message' });
+	await page.evaluate(() => document.fonts.ready);
+	const panel = page.locator('.market-thread');
+	await expect
+		.poll(async () => {
+			const box = await panel.boundingBox();
+			return Math.abs((box ? box.y + box.height : 0) - ((page.viewportSize()?.height ?? 0) - 24));
+		})
+		.toBeLessThanOrEqual(1);
 	const send = page.getByRole('button', { name: 'Send message' });
 	await expect(composer).toHaveAccessibleDescription(
 		'Keep passwords, verification codes and private contact details out of chat.'
@@ -133,11 +192,17 @@ test('FR-MSG-01–06: read, retry, live delivery, reconnect and thread closure @
 	await send.click();
 	await expect(composer).toBeFocused();
 	expect(sends).toHaveLength(0);
+	await composer.fill('Draft');
+	await composer.press('Shift+Enter');
+	await expect(composer).toHaveValue('Draft\n');
+	expect(sends).toHaveLength(0);
+	await composer.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true });
+	expect(sends).toHaveLength(0);
 	await composer.fill('  Yes, it is.  ');
-	await send.click();
+	await composer.press('Enter');
 	await expect(page.getByRole('alert')).toContainText('cannot be reached');
 	await expect(composer).toHaveValue('  Yes, it is.  ');
-	await send.click();
+	await composer.press('Enter');
 	await expect(composer).toHaveValue('');
 	await expect(history.getByText('Yes, it is.', { exact: true })).toHaveCount(1);
 	expect(sends).toHaveLength(2);

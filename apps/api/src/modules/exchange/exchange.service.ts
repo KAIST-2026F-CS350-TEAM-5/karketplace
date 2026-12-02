@@ -124,7 +124,8 @@ export class ExchangeService {
 		});
 		await this.messages.postSystemMessage(
 			tx.conversationId,
-			SYSTEM_MESSAGES.proposed(me.displayName, isChange)
+			SYSTEM_MESSAGES.proposed(me.displayName, isChange),
+			me.id
 		);
 		await this.events.publish('exchange.proposed', {
 			transactionId: tx.id,
@@ -266,7 +267,8 @@ export class ExchangeService {
 				});
 		await this.messages.postSystemMessage(
 			tx.conversationId,
-			SYSTEM_MESSAGES.withdrew(me.displayName)
+			SYSTEM_MESSAGES.withdrew(me.displayName),
+			me.id
 		);
 		await this.events.publish('exchange.withdrawn', {
 			transactionId: tx.id,

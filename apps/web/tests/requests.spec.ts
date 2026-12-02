@@ -345,3 +345,48 @@ test('FR-REQ-06/08: an API-expired request shows its reason and has no response 
 	await expect(page.getByRole('heading', { name: 'No matching requests' })).toBeVisible();
 	expect(server.responseAttempts).toBe(0);
 });
+
+test('desktop request details stay fixed and selecting another request preserves catalog scroll', async ({
+	page,
+	context,
+	baseURL
+}) => {
+	await mockBoard(context, baseURL);
+	await context.route('**/api/v1/requests*', (route) => {
+		if (new URL(route.request().url()).pathname !== '/api/v1/requests') return route.fallback();
+		return route.fulfill({
+			json: {
+				data: [
+					...Array.from({ length: 11 }, (_, i) => ({
+						...sooner,
+						id: 'scroll-request-' + i,
+						title: 'Scroll request ' + i
+					})),
+					later
+				],
+				page: { nextCursor: null }
+			}
+		});
+	});
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/requests/' + sooner.id);
+	const details = page.getByRole('region', { name: 'Request details', exact: true });
+	await expect(details.getByRole('heading', { name: sooner.title, level: 1 })).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+	const before = await details.boundingBox();
+	await page.mouse.move(400, 500);
+	await page.mouse.wheel(0, 500);
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+	await expect
+		.poll(async () => Math.abs(((await details.boundingBox())?.y ?? 0) - (before?.y ?? 0)))
+		.toBeLessThanOrEqual(1);
+	const next = page.getByRole('link', { name: later.title, exact: true });
+	await next.scrollIntoViewIfNeeded();
+	const scrollBeforeSelection = await page.evaluate(() => window.scrollY);
+	await next.click();
+	await expect(details.getByRole('heading', { name: later.title, level: 1 })).toBeVisible();
+	expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeSelection);
+	await expect(details).toHaveCSS('overflow-y', 'auto');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(details).toHaveCSS('position', 'static');
+});

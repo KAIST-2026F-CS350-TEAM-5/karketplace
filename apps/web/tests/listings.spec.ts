@@ -326,3 +326,48 @@ test('FR-DISC-01/06: discovery shows empty results and offers retry after read f
 	await page.getByRole('button', { name: 'Try again' }).click();
 	await expect(page.getByRole('heading', { name: book.title, level: 1 })).toBeVisible();
 });
+
+test('desktop listing details stay in place while the catalog scrolls', async ({
+	page,
+	context,
+	baseURL
+}) => {
+	await mockListings(context, baseURL);
+	await context.route('**/api/v1/listings*', (route) => {
+		if (new URL(route.request().url()).pathname !== '/api/v1/listings') return route.fallback();
+		return route.fulfill({
+			json: {
+				data: [
+					...Array.from({ length: 11 }, (_, i) => ({
+						...lamp,
+						id: 'scroll-item-' + i,
+						title: 'Scroll item ' + i
+					})),
+					lamp
+				],
+				page: { nextCursor: null }
+			}
+		});
+	});
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/listings/' + book.id);
+	const details = page.getByRole('region', { name: 'Listing details', exact: true });
+	await expect(details.getByRole('heading', { name: book.title, level: 1 })).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+	const before = await details.boundingBox();
+	await page.mouse.move(400, 500);
+	await page.mouse.wheel(0, 500);
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+	await expect
+		.poll(async () => Math.abs(((await details.boundingBox())?.y ?? 0) - (before?.y ?? 0)))
+		.toBeLessThanOrEqual(1);
+	await expect(details).toHaveCSS('overflow-y', 'auto');
+	const nextItem = page.getByRole('link', { name: lamp.title, exact: true });
+	await nextItem.scrollIntoViewIfNeeded();
+	const scrollBeforeSelection = await page.evaluate(() => window.scrollY);
+	await nextItem.click();
+	await expect(details.getByRole('heading', { name: lamp.title, level: 1 })).toBeVisible();
+	expect(await page.evaluate(() => window.scrollY)).toBe(scrollBeforeSelection);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(details).toHaveCSS('position', 'static');
+});

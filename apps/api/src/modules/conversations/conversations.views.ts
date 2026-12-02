@@ -12,6 +12,7 @@ export function toMessageView(record: MessageRecord): Message {
 		id: record.id,
 		conversationId: record.conversationId,
 		senderId: record.senderId,
+		...(record.actorId ? { actorId: record.actorId } : {}),
 		body: record.body,
 		createdAt: record.createdAt.toISOString()
 	};

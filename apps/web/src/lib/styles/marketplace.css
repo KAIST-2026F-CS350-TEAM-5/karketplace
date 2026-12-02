@@ -531,6 +531,10 @@
 			grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 1fr);
 		}
 
+		.market-split--listings {
+			grid-template-columns: minmax(0, 1fr) 360px;
+		}
+
 		.market-split--chat {
 			grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr);
 		}

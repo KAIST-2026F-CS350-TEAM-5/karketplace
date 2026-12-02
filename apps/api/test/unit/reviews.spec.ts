@@ -201,10 +201,12 @@ describe('FR-REV-04: each participant reviews a completed exchange once', () => 
 		const tx = exchange('COMPLETED');
 		await service.create(buyer, tx.id, { rating: 5, comment: null });
 
-		expect(await failure(service.create(buyer, tx.id, { rating: 1, comment: null }))).toMatchObject({
-			code: 'CONFLICT',
-			message: REVIEW_MESSAGES.alreadyReviewed
-		});
+		expect(await failure(service.create(buyer, tx.id, { rating: 1, comment: null }))).toMatchObject(
+			{
+				code: 'CONFLICT',
+				message: REVIEW_MESSAGES.alreadyReviewed
+			}
+		);
 		expect(reviews.rows).toHaveLength(1);
 		expect(reviews.rows[0]!.rating).toBe(5);
 	});
@@ -214,10 +216,12 @@ describe('FR-REV-04: each participant reviews a completed exchange once', () => 
 		const first = await service.create(buyer, tx.id, { rating: 2, comment: null });
 		await service.delete(buyer, first.id);
 
-		expect(await failure(service.create(buyer, tx.id, { rating: 5, comment: null }))).toMatchObject({
-			code: 'CONFLICT',
-			message: REVIEW_MESSAGES.alreadyReviewed
-		});
+		expect(await failure(service.create(buyer, tx.id, { rating: 5, comment: null }))).toMatchObject(
+			{
+				code: 'CONFLICT',
+				message: REVIEW_MESSAGES.alreadyReviewed
+			}
+		);
 	});
 
 	it('answers CONFLICT when a concurrent review wins the unique index', async () => {
@@ -225,10 +229,12 @@ describe('FR-REV-04: each participant reviews a completed exchange once', () => 
 		reviews.reviewedBy = async () => new Set();
 		await service.create(buyer, tx.id, { rating: 5, comment: null });
 
-		expect(await failure(service.create(buyer, tx.id, { rating: 3, comment: null }))).toMatchObject({
-			code: 'CONFLICT',
-			message: REVIEW_MESSAGES.alreadyReviewed
-		});
+		expect(await failure(service.create(buyer, tx.id, { rating: 3, comment: null }))).toMatchObject(
+			{
+				code: 'CONFLICT',
+				message: REVIEW_MESSAGES.alreadyReviewed
+			}
+		);
 		expect(reviews.rows).toHaveLength(1);
 	});
 });
@@ -237,7 +243,10 @@ describe('BR-06: a review needs a completed exchange the reviewer took part in',
 	it('refuses an exchange that is not completed', async () => {
 		for (const status of ['PROPOSED', 'AGREED', 'CANCELED'] as const) {
 			const tx = exchange(status);
-			expect(await failure(service.create(buyer, tx.id, { rating: 5, comment: null })), status).toMatchObject({
+			expect(
+				await failure(service.create(buyer, tx.id, { rating: 5, comment: null })),
+				status
+			).toMatchObject({
 				code: 'FORBIDDEN',
 				message: REVIEW_MESSAGES.notCompleted
 			});
@@ -248,7 +257,9 @@ describe('BR-06: a review needs a completed exchange the reviewer took part in',
 	it('answers NOT_FOUND to someone outside the exchange', async () => {
 		const tx = exchange('COMPLETED');
 
-		expect(await failure(service.create(stranger, tx.id, { rating: 1, comment: null }))).toMatchObject({
+		expect(
+			await failure(service.create(stranger, tx.id, { rating: 1, comment: null }))
+		).toMatchObject({
 			code: 'NOT_FOUND'
 		});
 		expect(reviews.rows).toEqual([]);
@@ -258,9 +269,11 @@ describe('BR-06: a review needs a completed exchange the reviewer took part in',
 		const tx = exchange('COMPLETED');
 		restrictions.blocked.add(buyer.id);
 
-		expect(await failure(service.create(buyer, tx.id, { rating: 5, comment: null }))).toMatchObject({
-			code: 'RESTRICTED'
-		});
+		expect(await failure(service.create(buyer, tx.id, { rating: 5, comment: null }))).toMatchObject(
+			{
+				code: 'RESTRICTED'
+			}
+		);
 		expect(reviews.rows).toEqual([]);
 	});
 });

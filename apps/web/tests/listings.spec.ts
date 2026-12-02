@@ -354,6 +354,10 @@ test('desktop listing details stay in place while the catalog scrolls', async ({
 	const details = page.getByRole('region', { name: 'Listing details', exact: true });
 	await expect(details.getByRole('heading', { name: book.title, level: 1 })).toBeVisible();
 	await page.evaluate(() => document.fonts.ready);
+	await expect(details).toHaveCSS('width', '360px');
+	await page.setViewportSize({ width: 1920, height: 900 });
+	await expect(details).toHaveCSS('width', '360px');
+	await page.setViewportSize({ width: 1440, height: 900 });
 	const before = await details.boundingBox();
 	await page.mouse.move(400, 500);
 	await page.mouse.wheel(0, 500);

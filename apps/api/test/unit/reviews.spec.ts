@@ -178,7 +178,7 @@ describe('FR-REV-04: each participant reviews a completed exchange once', () => 
 		const tx = exchange('COMPLETED');
 
 		const byBuyer = await service.create(buyer, tx.id, { rating: 5, comment: 'Very friendly!' });
-		const bySeller = await service.create(seller, tx.id, { rating: 4 });
+		const bySeller = await service.create(seller, tx.id, { rating: 4, comment: null });
 
 		expect(byBuyer).toMatchObject({
 			transactionId: tx.id,
@@ -199,9 +199,9 @@ describe('FR-REV-04: each participant reviews a completed exchange once', () => 
 
 	it('refuses a second review of the same exchange by the same participant', async () => {
 		const tx = exchange('COMPLETED');
-		await service.create(buyer, tx.id, { rating: 5 });
+		await service.create(buyer, tx.id, { rating: 5, comment: null });
 
-		expect(await failure(service.create(buyer, tx.id, { rating: 1 }))).toMatchObject({
+		expect(await failure(service.create(buyer, tx.id, { rating: 1, comment: null }))).toMatchObject({
 			code: 'CONFLICT',
 			message: REVIEW_MESSAGES.alreadyReviewed
 		});
@@ -211,10 +211,10 @@ describe('FR-REV-04: each participant reviews a completed exchange once', () => 
 
 	it('does not let a deleted review be written again (no edit by delete and recreate)', async () => {
 		const tx = exchange('COMPLETED');
-		const first = await service.create(buyer, tx.id, { rating: 2 });
+		const first = await service.create(buyer, tx.id, { rating: 2, comment: null });
 		await service.delete(buyer, first.id);
 
-		expect(await failure(service.create(buyer, tx.id, { rating: 5 }))).toMatchObject({
+		expect(await failure(service.create(buyer, tx.id, { rating: 5, comment: null }))).toMatchObject({
 			code: 'CONFLICT',
 			message: REVIEW_MESSAGES.alreadyReviewed
 		});
@@ -223,9 +223,9 @@ describe('FR-REV-04: each participant reviews a completed exchange once', () => 
 	it('answers CONFLICT when a concurrent review wins the unique index', async () => {
 		const tx = exchange('COMPLETED');
 		reviews.reviewedBy = async () => new Set();
-		await service.create(buyer, tx.id, { rating: 5 });
+		await service.create(buyer, tx.id, { rating: 5, comment: null });
 
-		expect(await failure(service.create(buyer, tx.id, { rating: 3 }))).toMatchObject({
+		expect(await failure(service.create(buyer, tx.id, { rating: 3, comment: null }))).toMatchObject({
 			code: 'CONFLICT',
 			message: REVIEW_MESSAGES.alreadyReviewed
 		});
@@ -237,7 +237,7 @@ describe('BR-06: a review needs a completed exchange the reviewer took part in',
 	it('refuses an exchange that is not completed', async () => {
 		for (const status of ['PROPOSED', 'AGREED', 'CANCELED'] as const) {
 			const tx = exchange(status);
-			expect(await failure(service.create(buyer, tx.id, { rating: 5 })), status).toMatchObject({
+			expect(await failure(service.create(buyer, tx.id, { rating: 5, comment: null })), status).toMatchObject({
 				code: 'FORBIDDEN',
 				message: REVIEW_MESSAGES.notCompleted
 			});
@@ -248,7 +248,7 @@ describe('BR-06: a review needs a completed exchange the reviewer took part in',
 	it('answers NOT_FOUND to someone outside the exchange', async () => {
 		const tx = exchange('COMPLETED');
 
-		expect(await failure(service.create(stranger, tx.id, { rating: 1 }))).toMatchObject({
+		expect(await failure(service.create(stranger, tx.id, { rating: 1, comment: null }))).toMatchObject({
 			code: 'NOT_FOUND'
 		});
 		expect(reviews.rows).toEqual([]);
@@ -258,7 +258,7 @@ describe('BR-06: a review needs a completed exchange the reviewer took part in',
 		const tx = exchange('COMPLETED');
 		restrictions.blocked.add(buyer.id);
 
-		expect(await failure(service.create(buyer, tx.id, { rating: 5 }))).toMatchObject({
+		expect(await failure(service.create(buyer, tx.id, { rating: 5, comment: null }))).toMatchObject({
 			code: 'RESTRICTED'
 		});
 		expect(reviews.rows).toEqual([]);
@@ -268,7 +268,7 @@ describe('BR-06: a review needs a completed exchange the reviewer took part in',
 describe('FR-REV-06: only the reviewer deletes a review, and it stops showing at once', () => {
 	it('hides a deleted review from the profile list', async () => {
 		const tx = exchange('COMPLETED');
-		const review = await service.create(buyer, tx.id, { rating: 5 });
+		const review = await service.create(buyer, tx.id, { rating: 5, comment: null });
 
 		await service.delete(buyer, review.id);
 
@@ -277,7 +277,7 @@ describe('FR-REV-06: only the reviewer deletes a review, and it stops showing at
 
 	it('refuses anyone else and a review already deleted', async () => {
 		const tx = exchange('COMPLETED');
-		const review = await service.create(buyer, tx.id, { rating: 5 });
+		const review = await service.create(buyer, tx.id, { rating: 5, comment: null });
 
 		expect(await failure(service.delete(seller, review.id))).toMatchObject({
 			code: 'FORBIDDEN',

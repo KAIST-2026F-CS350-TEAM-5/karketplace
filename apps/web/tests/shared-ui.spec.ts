@@ -139,6 +139,7 @@ test('production serves the home page and excludes the development preview', asy
 }) => {
 	const home = await request.get('http://127.0.0.1:4179');
 	expect(home.status()).toBe(200);
+	expect(await home.text()).toContain('Payments and item handovers happen outside Karketplace.');
 	const preview = await request.get('http://127.0.0.1:4179/dev/ui');
 	expect(preview.status()).toBe(404);
 });

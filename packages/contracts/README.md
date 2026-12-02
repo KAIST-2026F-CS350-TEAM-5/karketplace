@@ -38,3 +38,5 @@ first builds this package, then watches it alongside the web client.
 
 Run `pnpm --filter @karketplace/contracts test:unit` for the URL builder, validation answer,
 request schema, paging and socket event tests. The root `pnpm test:unit` runs them before the web unit tests.
+
+System messages retain a null `senderId`. Optional `Message.actorId` identifies the participant who initiated a meeting proposal or withdrawal, so clients can align the notice with that participant without treating it as an ordinary chat message.

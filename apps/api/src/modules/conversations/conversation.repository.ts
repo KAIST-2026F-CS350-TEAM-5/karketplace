@@ -67,6 +67,7 @@ export abstract class ConversationRepository {
 }
 
 export interface NewMessage {
+	actorId?: string | null;
 	conversationId: string;
 	seq: number;
 	senderId: string | null;

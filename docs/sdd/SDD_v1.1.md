@@ -345,7 +345,7 @@ Every entity uses a UUID4 primary key. Times are stored as UTC timestamptz. Colu
 | ItemRequest (v1.0, superseded) | requesterId, title (optional), description, category, maxPrice, desiredCondition, deadline (date, Korea time), status, closeReason, closedAt |
 | Conversation | listingId or requestId, ownerId, counterpartId, lastSeq, lastMessageAt |
 | ConversationParticipant | conversationId, userId, lastReadSeq, lastReadAt |
-| Message | conversationId, senderId (null for system messages), body, seq, clientMessageId; unique (conversationId, seq) and (conversationId, clientMessageId) |
+| Message | conversationId, senderId (null for system messages), optional actorId for participant-initiated system notices, body, seq, clientMessageId; unique (conversationId, seq) and (conversationId, clientMessageId) |
 | Transaction (v1.1) | As below, and also canceled by the system when another conversation's proposal reserves the listing, when the owner completes the listing externally, when the proposer withdraws a first proposal, and when the exchange is overdue (FR-TRANS-08). A transaction belongs to a listing conversation only. |
 | Transaction (v1.0) | conversationId, listingId, providerId, receiverId, status, version, providerConfirmedAt, receiverConfirmedAt, agreedAt, completedAt, canceledAt, canceledById, cancelReason |
 | ExchangeArrangement | transactionId, proposedBy, scheduledAt, location, note, status, supersedesId, decidedAt |
@@ -398,6 +398,8 @@ UUIDs are passed as strings, times as ISO 8601 UTC strings (yyyy-mm-ddThh:mm:ssZ
 A user summary in an ordinary response contains only id and displayName. An email address is returned only to its owner, and a meeting location only to the participants of that transaction.
 
 Listing and Transaction responses include version and an ETag. Only PATCH /listings/{id} requires If-Match; exchange commands are serialized by row locks.
+
+System message responses retain a null senderId. Meeting proposal and withdrawal notices may also carry actorId, obtained from the authenticated participant who performed the command. The client uses actorId to align these notices with that participant and renders system notice bodies in semibold. Historical notices are backfilled only when a matching arrangement, participant name and nearby event time can be identified; otherwise they remain unattributed.
 
 A message send carries an optional clientMessageId; a repeat with the same id returns the stored message (5.7.3). Unsafe methods whose Origin is not the app origin are refused, which with the SameSite=Lax cookie is the CSRF protection. Authentication, authorization and input validation are performed by the server on every request.
 

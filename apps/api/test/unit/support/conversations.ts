@@ -173,7 +173,8 @@ export class MemoryMessages extends MessageRepository {
 		const message: MessageRecord = {
 			id: randomUUID(),
 			...input,
-			clientMessageId: input.clientMessageId ?? null
+			clientMessageId: input.clientMessageId ?? null,
+			actorId: input.actorId ?? null
 		};
 		this.rows.push(message);
 		return message;

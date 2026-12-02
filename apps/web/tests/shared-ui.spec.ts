@@ -142,3 +142,27 @@ test('production serves the home page and excludes the development preview', asy
 	const preview = await request.get('http://127.0.0.1:4179/dev/ui');
 	expect(preview.status()).toBe(404);
 });
+
+test('desktop navigation expands on hover and keyboard focus and shifts the main content alongside it', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.mouse.move(700, 500);
+	const rail = page.getByRole('navigation', { name: 'Primary', exact: true });
+	const label = rail.locator('.market-nav-label').first();
+	const main = page.locator('#main');
+	await expect(rail).toHaveCSS('width', '80px');
+	await expect(label).toHaveCSS('opacity', '0');
+	const original = await main.boundingBox();
+	await rail.hover();
+	await expect(rail).toHaveCSS('width', '192px');
+	await expect(label).toHaveCSS('opacity', '1');
+	expect((await main.boundingBox())?.x).toBe((original?.x ?? 0) + 112);
+	await page.mouse.move(700, 500);
+	await expect(rail).toHaveCSS('width', '80px');
+	expect((await main.boundingBox())?.x).toBe(original?.x);
+	await page.keyboard.press('Tab');
+	await rail.getByRole('link').first().focus();
+	await expect(rail).toHaveCSS('width', '192px');
+	await expect(label).toHaveCSS('opacity', '1');
+});

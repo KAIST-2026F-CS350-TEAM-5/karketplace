@@ -26,6 +26,7 @@
  * Each feature adds its entries to the table together with its API module.
  */
 import type * as v from 'valibot';
+import { AUTH_PATHS, type EvaluationRegistration } from './auth.ts';
 import type {
 	AppNotification,
 	ConversationDetail,
@@ -49,6 +50,7 @@ import { IMAGE_UPLOAD_FIELD } from './limits.ts';
 import type { UploadedImage } from './listing.ts';
 import {
 	EmailSchema,
+	EvaluationRegisterSchema,
 	LiftRestrictionSchema,
 	ListingSchema,
 	ListingSearchQuerySchema,
@@ -213,6 +215,18 @@ export const routes = {
 		body: RegisterSchema,
 		validation: { message: CHECK_FIELDS, fieldErrors: true },
 		errors: ['VALIDATION', 'DUPLICATE_EMAIL', 'RATE_LIMITED']
+	}),
+
+	/** Allocate a test identity and issue its first verification code in the same response. */
+	registerEvaluation: route<EvaluationRegistration>()({
+		method: 'POST',
+		path: AUTH_PATHS.registerEvaluation,
+		auth: 'public',
+		status: 201,
+		response: 'data',
+		body: EvaluationRegisterSchema,
+		validation: { message: CHECK_FIELDS, fieldErrors: true },
+		errors: ['VALIDATION', 'NOT_FOUND', 'DUPLICATE_EMAIL', 'RATE_LIMITED']
 	}),
 
 	/**

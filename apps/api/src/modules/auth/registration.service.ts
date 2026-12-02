@@ -1,7 +1,15 @@
 /** Sign-up, email verification and code resend, as the route comments in `routes.ts` define them. */
-import { Injectable } from '@nestjs/common';
-import { VERIFICATION_RESEND_INTERVAL_SECONDS, type RegisterBody } from '@karketplace/contracts';
+import { Inject, Injectable } from '@nestjs/common';
+import {
+	EVALUATION_EMAIL_DOMAIN,
+	VERIFICATION_RESEND_INTERVAL_SECONDS,
+	type EvaluationRegisterBody,
+	type EvaluationRegistration,
+	type RegisterBody
+} from '@karketplace/contracts';
+import { randomBytes } from 'node:crypto';
 import { duplicateEmail, notFound, rateLimited } from '../../common/errors/app-error.js';
+import { APP_CONFIG, type AppConfig } from '../../config/config.schema.js';
 import { AccountsService } from '../users/accounts.service.js';
 import { UsersService } from '../users/users.service.js';
 import { AuthRateLimits } from './auth-rate-limits.js';
@@ -16,7 +24,8 @@ export class RegistrationService {
 		private readonly users: UsersService,
 		private readonly passwords: PasswordHasher,
 		private readonly codes: VerificationCodes,
-		private readonly limits: AuthRateLimits
+		private readonly limits: AuthRateLimits,
+		@Inject(APP_CONFIG) private readonly config: AppConfig
 	) {}
 
 	/**
@@ -25,6 +34,28 @@ export class RegistrationService {
 	 * new one with `resend`, and the password is changed only by a reset after verifying.
 	 */
 	async register(input: RegisterBody, ip: string): Promise<{ email: string }> {
+		const email = await this.createPending(input, ip);
+		await this.codes.claimResendSlot('verify', email);
+		await this.codes.issue('verify', email);
+		return { email };
+	}
+
+	async registerEvaluation(
+		input: EvaluationRegisterBody,
+		ip: string
+	): Promise<EvaluationRegistration> {
+		if (!this.config.evaluationSignup) throw notFound('Evaluation signup is unavailable.');
+		const email = await this.createPending(
+			{
+				...input,
+				email: `evaluation-${randomBytes(8).toString('hex')}@${EVALUATION_EMAIL_DOMAIN}`
+			},
+			ip
+		);
+		return { email, verificationCode: await this.codes.issueForEvaluationSignup(email) };
+	}
+
+	private async createPending(input: RegisterBody, ip: string): Promise<string> {
 		await this.limits.enforce(
 			[RATE_LIMITS.registerIp, ip],
 			[RATE_LIMITS.registerEmail, input.email]
@@ -37,10 +68,7 @@ export class RegistrationService {
 			passwordHash
 		});
 		if (!user) throw this.duplicate();
-		// Starts the resend window, so a resend right after sign-up waits for it.
-		await this.codes.claimResendSlot('verify', user.email);
-		await this.codes.issue('verify', user.email);
-		return { email: user.email };
+		return user.email;
 	}
 
 	/** Activates the account on the right code. Does not sign in. */

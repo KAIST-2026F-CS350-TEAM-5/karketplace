@@ -15,6 +15,7 @@ data:
   APP_ORIGIN: 'http://karketplace.example'
   # Secure flag on the session cookie: "true" once the Ingress serves HTTPS (README.md).
   COOKIE_SECURE: 'false'
+  PUBLIC_EVALUATION_SIGNUP: 'false'
 
   # Database role and name, created on the first start of the Postgres volume.
   POSTGRES_USER: 'karketplace'

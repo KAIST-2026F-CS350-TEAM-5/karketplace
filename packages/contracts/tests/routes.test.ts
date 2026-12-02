@@ -157,6 +157,7 @@ test('FR-AUTH-11: only the session restore needs a session; sign-out works with 
 	);
 	assert.deepEqual(rules, {
 		register: 'public',
+		registerEvaluation: 'public',
 		verifyEmail: 'public',
 		resendVerification: 'public',
 		login: 'public',
@@ -165,6 +166,21 @@ test('FR-AUTH-11: only the session restore needs a session; sign-out works with 
 		resetPassword: 'public',
 		getMe: 'user'
 	});
+});
+
+test('evaluation signup allocates its own address and the code only completes signup', () => {
+	const name = 'Kim Student';
+	const password = 'test password';
+	const email = 'evaluation-0123456789abcdef@karketplace.invalid';
+	const code = '012345';
+	assert.deepEqual(v.parse(routes.registerEvaluation.body, { name, password, email }), {
+		name,
+		password
+	});
+	assert.equal(v.safeParse(routes.verifyEmail.body, { email, code }).success, true);
+	assert.equal(v.safeParse(routes.register.body, { name, email, password }).success, false);
+	assert.equal(v.safeParse(routes.requestPasswordReset.body, { email }).success, false);
+	assert.equal(v.safeParse(routes.resetPassword.body, { email, code, password }).success, false);
 });
 
 test('NFR-QUAL-03: a sign-up with problems answers one message per field', () => {

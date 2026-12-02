@@ -11,6 +11,7 @@
  *   ownership) are not here; they are listed beside each route in `routes.ts`.
  */
 import * as v from 'valibot';
+import { isEvaluationEmail } from './auth.ts';
 import {
 	CATEGORIES,
 	CONDITIONS,
@@ -191,19 +192,31 @@ export const NotificationPreferencesSchema = v.object({
 
 /* ------------------------------------------------------------------ authentication */
 
+const accountName = v.pipe(
+	v.string(`Enter your name (at least ${NAME_MIN} characters).`),
+	v.trim(),
+	v.minLength(NAME_MIN, `Enter your name (at least ${NAME_MIN} characters).`),
+	v.maxLength(NAME_MAX, `Keep your name under ${NAME_MAX} characters.`),
+	storable('Remove unsupported characters from your name.')
+);
+
 export const RegisterSchema = form({
-	name: v.pipe(
-		v.string(`Enter your name (at least ${NAME_MIN} characters).`),
-		v.trim(),
-		v.minLength(NAME_MIN, `Enter your name (at least ${NAME_MIN} characters).`),
-		v.maxLength(NAME_MAX, `Keep your name under ${NAME_MAX} characters.`)
-	),
+	name: accountName,
 	email: kaistEmail,
 	password: newPassword
 });
 
+export const EvaluationRegisterSchema = form({
+	name: accountName,
+	password: newPassword
+});
+
 export const VerifyEmailSchema = form({
-	email: kaistEmail,
+	email: v.pipe(
+		email,
+		v.maxLength(EMAIL_MAX, NOT_KAIST),
+		v.check((value) => KAIST_EMAIL_PATTERN.test(value) || isEvaluationEmail(value), NOT_KAIST)
+	),
 	code: code('The code has 6 digits.')
 });
 
@@ -397,6 +410,7 @@ export type PageQuery = v.InferOutput<typeof PageQuerySchema>;
 export type ListingSearchQuery = v.InferOutput<typeof ListingSearchQuerySchema>;
 export type RequestListQuery = v.InferOutput<typeof RequestListQuerySchema>;
 export type RegisterBody = v.InferOutput<typeof RegisterSchema>;
+export type EvaluationRegisterBody = v.InferOutput<typeof EvaluationRegisterSchema>;
 export type VerifyEmailBody = v.InferOutput<typeof VerifyEmailSchema>;
 export type EmailBody = v.InferOutput<typeof EmailSchema>;
 export type LoginBody = v.InferOutput<typeof LoginSchema>;

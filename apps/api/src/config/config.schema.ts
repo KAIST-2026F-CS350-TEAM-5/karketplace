@@ -77,6 +77,7 @@ const ConfigSchema = v.pipe(
 			)
 		),
 		COOKIE_SECURE: bool(false),
+		PUBLIC_EVALUATION_SIGNUP: bool(false),
 		PUBLIC_BASE_PATH: v.pipe(
 			v.optional(v.string(), ''),
 			v.transform((value) => value.trim().replace(/\/+$/, '')),
@@ -118,6 +119,7 @@ const ConfigSchema = v.pipe(
 		appOrigins: env.APP_ORIGIN,
 		appOrigin: env.APP_ORIGIN[0]!,
 		cookieSecure: env.COOKIE_SECURE,
+		evaluationSignup: env.PUBLIC_EVALUATION_SIGNUP,
 		/** Path prefix the app is published under, without a trailing slash; `''` for the root. */
 		publicBasePath: env.PUBLIC_BASE_PATH,
 		email: {

@@ -12,6 +12,8 @@ import {
 	type ConversationSummary,
 	type CurrentUser,
 	type EmailInput,
+	type EvaluationRegisterInput,
+	type EvaluationRegistration,
 	type Listing,
 	type ListingInput,
 	type ListingSearch,
@@ -137,6 +139,15 @@ export class HttpGateway implements KarketplaceGateway {
 		return this.#transport.request<EmailInput>({
 			path: AUTH_PATHS.register,
 			method: 'POST',
+			body: input
+		});
+	}
+
+	registerEvaluation(input: EvaluationRegisterInput) {
+		const route = routes.registerEvaluation;
+		return this.#transport.request<EvaluationRegistration>({
+			path: route.path,
+			method: route.method,
 			body: input
 		});
 	}

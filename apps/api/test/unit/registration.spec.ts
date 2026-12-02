@@ -67,6 +67,42 @@ describe('FR-AUTH-01: a KAIST address registers a pending account and gets a cod
 	});
 });
 
+describe('Evaluation signup', () => {
+	it('requires the evaluation setting before creating an account', async () => {
+		await expect(registration.registerEvaluation(signUp, IP)).rejects.toMatchObject({
+			code: 'NOT_FOUND'
+		});
+		expect(accounts.users.count()).toBe(0);
+	});
+
+	it('returns a one-time signup code for a fresh test identity', async () => {
+		const evaluation = await startAccounts({ PUBLIC_EVALUATION_SIGNUP: 'true' });
+		try {
+			const registrations = evaluation.get(RegistrationService);
+			const existing = evaluation.users.add({ email, displayName: 'First Owner' });
+			const receipt = await registrations.registerEvaluation(signUp, IP);
+
+			expect(receipt.email).toMatch(/^evaluation-[a-f0-9]{16}@karketplace\.invalid$/);
+			expect(receipt.verificationCode).toMatch(/^\d{6}$/);
+			expect(evaluation.outbox.sent).toHaveLength(0);
+			expect(evaluation.users.row(email)).toEqual(existing);
+			expect(evaluation.users.row(receipt.email)).toMatchObject({
+				role: 'STUDENT',
+				status: 'PENDING'
+			});
+
+			await registrations.verifyEmail(receipt.email, receipt.verificationCode);
+			const { user } = await evaluation
+				.get(SessionService)
+				.login(receipt.email, signUp.password, IP);
+			expect(user).toMatchObject({ email: receipt.email, role: 'STUDENT' });
+			expect(evaluation.valkey.keys()).not.toContain(`kp:code:verify:${receipt.email}`);
+		} finally {
+			await evaluation.close();
+		}
+	});
+});
+
 describe('BR-01: one account per address', () => {
 	it('refuses the address of an active account and changes nothing', async () => {
 		const existing = accounts.users.add({ email, displayName: 'First Owner' });

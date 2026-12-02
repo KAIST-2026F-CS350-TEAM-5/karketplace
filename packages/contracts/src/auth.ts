@@ -1,6 +1,7 @@
 /** Authentication paths and inputs. Field limits are in `limits.ts`; the API owns every check. */
 export const AUTH_PATHS = {
 	register: '/auth/register',
+	registerEvaluation: '/auth/evaluation-registration',
 	verifyEmail: '/auth/verify-email',
 	resendVerification: '/auth/resend-code',
 	login: '/auth/login',
@@ -22,6 +23,19 @@ export interface LoginInput extends EmailInput {
 export interface RegisterInput extends LoginInput {
 	name: string;
 }
+
+export type EvaluationRegisterInput = Pick<RegisterInput, 'name' | 'password'>;
+
+export interface EvaluationRegistration extends EmailInput {
+	verificationCode: string;
+}
+
+export const EVALUATION_EMAIL_DOMAIN = 'karketplace.invalid';
+
+export function isEvaluationEmail(email: string): boolean {
+	return /^evaluation-[a-f0-9]{16}@karketplace\.invalid$/.test(email);
+}
+
 export interface ResetPasswordInput extends VerifyEmailInput {
 	password: string;
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { asset, resolve } from '$app/paths';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
 
@@ -15,7 +15,7 @@
 	class="flex min-h-dvh flex-col items-center justify-center gap-8 bg-brand px-5 py-12 text-white"
 >
 	<div class="flex flex-col items-center gap-3">
-		<span class="size-[5.375rem] rounded-[1.25rem] bg-[#d9d9d9]" aria-hidden="true"></span>
+		<img src={asset('karketplace-logo.png')} alt="" class="size-[5.375rem] rounded-[1.25rem]" />
 		<h1 class="text-[2.5rem] leading-tight font-bold tracking-normal">Karketplace</h1>
 	</div>
 	<nav aria-label="Account" class="flex flex-wrap justify-center gap-2">

@@ -4,6 +4,8 @@ import type {
 	ConversationSummary,
 	CurrentUser,
 	EmailInput,
+	EvaluationRegisterInput,
+	EvaluationRegistration,
 	GatewayError,
 	Listing,
 	ListingInput,
@@ -54,6 +56,7 @@ export interface KarketplaceGateway {
 	readonly revision: number;
 	refreshSession(): Promise<void>;
 	register(input: RegisterInput): Promise<Result<EmailInput>>;
+	registerEvaluation(input: EvaluationRegisterInput): Promise<Result<EvaluationRegistration>>;
 	verifyEmail(input: VerifyEmailInput): Promise<Result<null>>;
 	resendVerification(input: EmailInput): Promise<Result<{ retryAfter: number }>>;
 	login(input: LoginInput): Promise<Result<CurrentUser>>;

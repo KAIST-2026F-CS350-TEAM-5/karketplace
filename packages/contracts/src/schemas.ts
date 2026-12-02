@@ -206,11 +206,6 @@ export const RegisterSchema = form({
 	password: newPassword
 });
 
-export const EvaluationRegisterSchema = form({
-	name: accountName,
-	password: newPassword
-});
-
 export const VerifyEmailSchema = form({
 	email: v.pipe(
 		email,
@@ -410,7 +405,6 @@ export type PageQuery = v.InferOutput<typeof PageQuerySchema>;
 export type ListingSearchQuery = v.InferOutput<typeof ListingSearchQuerySchema>;
 export type RequestListQuery = v.InferOutput<typeof RequestListQuerySchema>;
 export type RegisterBody = v.InferOutput<typeof RegisterSchema>;
-export type EvaluationRegisterBody = v.InferOutput<typeof EvaluationRegisterSchema>;
 export type VerifyEmailBody = v.InferOutput<typeof VerifyEmailSchema>;
 export type EmailBody = v.InferOutput<typeof EmailSchema>;
 export type LoginBody = v.InferOutput<typeof LoginSchema>;

@@ -168,16 +168,33 @@ test('FR-AUTH-11: only the session restore needs a session; sign-out works with 
 	});
 });
 
-test('evaluation signup allocates its own address and the code only completes signup', () => {
+test('evaluation signup accepts the usual signup fields and its code only completes signup', () => {
 	const name = 'Kim Student';
 	const password = 'test password';
-	const email = 'evaluation-0123456789abcdef@karketplace.invalid';
+	const signInEmail = 'kim@kaist.ac.kr';
+	const email = 'evaluation-0123456789abcdef0123456789abcdef@karketplace.invalid';
 	const code = '012345';
-	assert.deepEqual(v.parse(routes.registerEvaluation.body, { name, password, email }), {
-		name,
-		password
-	});
+	assert.deepEqual(
+		v.parse(routes.registerEvaluation.body, { name, password, email: signInEmail }),
+		{
+			name,
+			email: signInEmail,
+			password
+		}
+	);
+	assert.equal(v.safeParse(routes.registerEvaluation.body, { name, password }).success, false);
+	assert.equal(
+		v.safeParse(routes.registerEvaluation.body, { name, password, email }).success,
+		false
+	);
 	assert.equal(v.safeParse(routes.verifyEmail.body, { email, code }).success, true);
+	assert.equal(
+		v.safeParse(routes.verifyEmail.body, {
+			email: 'evaluation-0123456789abcdef@karketplace.invalid',
+			code
+		}).success,
+		true
+	);
 	assert.equal(v.safeParse(routes.register.body, { name, email, password }).success, false);
 	assert.equal(v.safeParse(routes.requestPasswordReset.body, { email }).success, false);
 	assert.equal(v.safeParse(routes.resetPassword.body, { email, code, password }).success, false);

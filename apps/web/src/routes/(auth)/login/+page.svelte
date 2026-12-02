@@ -59,9 +59,11 @@
 	>
 		Sign in
 	</h1>
-	{#if page.state.authNotice === 'verified'}
+	{#if page.state.authNotice === 'verified' || page.state.authNotice === 'evaluationVerified'}
 		<FormAlert tone="success" class="mb-5"
-			>{evaluationAddress ? 'Your evaluation account is ready.' : 'Your email is verified.'}
+			>{page.state.authNotice === 'evaluationVerified' || evaluationAddress
+				? 'Your account is ready.'
+				: 'Your email is verified.'}
 			Sign in to continue.</FormAlert
 		>
 	{:else if page.state.authNotice === 'reset'}

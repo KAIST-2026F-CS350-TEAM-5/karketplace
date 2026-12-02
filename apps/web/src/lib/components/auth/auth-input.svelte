@@ -20,6 +20,7 @@
 		class?: string;
 		type?: 'text' | 'email' | 'password';
 		value?: string;
+		readonly?: boolean;
 		autocomplete?: HTMLInputAttributes['autocomplete'];
 		inputmode?: HTMLInputAttributes['inputmode'];
 		maxlength?: number;

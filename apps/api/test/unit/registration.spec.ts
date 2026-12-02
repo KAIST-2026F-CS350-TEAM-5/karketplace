@@ -75,28 +75,53 @@ describe('Evaluation signup', () => {
 		expect(accounts.users.count()).toBe(0);
 	});
 
-	it('returns a one-time signup code for a fresh test identity', async () => {
+	it('verifies a separate student identity and signs in with the entered address', async () => {
 		const evaluation = await startAccounts({ PUBLIC_EVALUATION_SIGNUP: 'true' });
 		try {
 			const registrations = evaluation.get(RegistrationService);
-			const existing = evaluation.users.add({ email, displayName: 'First Owner' });
+			const sessions = evaluation.get(SessionService);
 			const receipt = await registrations.registerEvaluation(signUp, IP);
 
-			expect(receipt.email).toMatch(/^evaluation-[a-f0-9]{16}@karketplace\.invalid$/);
+			expect(receipt.email).toMatch(/^evaluation-[a-f0-9]{32}@karketplace\.invalid$/);
 			expect(receipt.verificationCode).toMatch(/^\d{6}$/);
 			expect(evaluation.outbox.sent).toHaveLength(0);
-			expect(evaluation.users.row(email)).toEqual(existing);
+			expect(evaluation.users.row(email)).toBeUndefined();
 			expect(evaluation.users.row(receipt.email)).toMatchObject({
 				role: 'STUDENT',
 				status: 'PENDING'
 			});
 
-			await registrations.verifyEmail(receipt.email, receipt.verificationCode);
-			const { user } = await evaluation
-				.get(SessionService)
-				.login(receipt.email, signUp.password, IP);
+			await expect(sessions.login(email, signUp.password, IP)).rejects.toMatchObject({
+				code: 'UNVERIFIED'
+			});
+			await expect(
+				registrations.registerEvaluation({ ...signUp, password: 'different password' }, IP)
+			).rejects.toMatchObject({ code: 'DUPLICATE_EMAIL' });
+			await expect(registrations.registerEvaluation(signUp, IP)).rejects.toMatchObject({
+				code: 'RATE_LIMITED'
+			});
+			evaluation.valkey.advance(60_000);
+			const retried = await registrations.registerEvaluation(signUp, IP);
+			expect(retried.email).toBe(receipt.email);
+			expect(evaluation.users.count()).toBe(1);
+
+			await registrations.verifyEmail(retried.email, retried.verificationCode);
+			const { user } = await sessions.login(email, signUp.password, IP);
 			expect(user).toMatchObject({ email: receipt.email, role: 'STUDENT' });
 			expect(evaluation.valkey.keys()).not.toContain(`kp:code:verify:${receipt.email}`);
+
+			const existing = evaluation.users.add(
+				{ email, displayName: 'First Owner' },
+				'owner password'
+			);
+			await expect(registrations.registerEvaluation(signUp, IP)).rejects.toMatchObject({
+				code: 'DUPLICATE_EMAIL'
+			});
+			await expect(sessions.login(email, signUp.password, IP)).rejects.toMatchObject({
+				code: 'INVALID_CREDENTIALS'
+			});
+			expect((await sessions.login(email, 'owner password', IP)).user.id).toBe(existing.id);
+			expect(evaluation.users.row(email)).toEqual(existing);
 		} finally {
 			await evaluation.close();
 		}

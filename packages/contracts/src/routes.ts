@@ -50,7 +50,6 @@ import { IMAGE_UPLOAD_FIELD } from './limits.ts';
 import type { UploadedImage } from './listing.ts';
 import {
 	EmailSchema,
-	EvaluationRegisterSchema,
 	LiftRestrictionSchema,
 	ListingSchema,
 	ListingSearchQuerySchema,
@@ -217,14 +216,14 @@ export const routes = {
 		errors: ['VALIDATION', 'DUPLICATE_EMAIL', 'RATE_LIMITED']
 	}),
 
-	/** Allocate a test identity and issue its first verification code in the same response. */
+	/** Register a test identity with an on-screen signup code. */
 	registerEvaluation: route<EvaluationRegistration>()({
 		method: 'POST',
 		path: AUTH_PATHS.registerEvaluation,
 		auth: 'public',
 		status: 201,
 		response: 'data',
-		body: EvaluationRegisterSchema,
+		body: RegisterSchema,
 		validation: { message: CHECK_FIELDS, fieldErrors: true },
 		errors: ['VALIDATION', 'NOT_FOUND', 'DUPLICATE_EMAIL', 'RATE_LIMITED']
 	}),

@@ -24,8 +24,6 @@ export interface RegisterInput extends LoginInput {
 	name: string;
 }
 
-export type EvaluationRegisterInput = Pick<RegisterInput, 'name' | 'password'>;
-
 export interface EvaluationRegistration extends EmailInput {
 	verificationCode: string;
 }
@@ -33,7 +31,7 @@ export interface EvaluationRegistration extends EmailInput {
 export const EVALUATION_EMAIL_DOMAIN = 'karketplace.invalid';
 
 export function isEvaluationEmail(email: string): boolean {
-	return /^evaluation-[a-f0-9]{16}@karketplace\.invalid$/.test(email);
+	return /^evaluation-(?:[a-f0-9]{16}|[a-f0-9]{32})@karketplace\.invalid$/.test(email);
 }
 
 export interface ResetPasswordInput extends VerifyEmailInput {

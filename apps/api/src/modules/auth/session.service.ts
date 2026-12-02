@@ -5,17 +5,19 @@
  * `tokenVersion`. Cost per request: one user lookup by primary key and one Valkey EXISTS, in
  * parallel. While Valkey is down, an indexed audit-log lookup takes the place of the EXISTS.
  */
-import { Injectable, Logger } from '@nestjs/common';
-import type { CurrentUser } from '@karketplace/contracts';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import { KAIST_EMAIL_PATTERN, type CurrentUser } from '@karketplace/contracts';
 import { AuditLogService } from '../../common/audit/audit-log.service.js';
 import type { Principal, SessionInfo } from '../../common/auth/auth.decorators.js';
 import { invalidCredentials, unverified } from '../../common/errors/app-error.js';
 import { EventBus } from '../../common/events/event-bus.js';
 import { Transactional } from '../../common/persistence/transactional.js';
+import { APP_CONFIG, type AppConfig } from '../../config/config.schema.js';
 import { TokenBlacklist } from '../../infrastructure/valkey/valkey-stores.js';
 import { UsersService, canSignIn, type UserRecord } from '../users/users.service.js';
 import { AuthRateLimits } from './auth-rate-limits.js';
 import { RATE_LIMITS } from './auth.policy.js';
+import { evaluationEmail } from './evaluation-email.js';
 import { PasswordHasher } from './password-hasher.js';
 import { SessionTokens } from './session-token.js';
 
@@ -35,7 +37,8 @@ export class SessionService {
 		private readonly passwords: PasswordHasher,
 		private readonly limits: AuthRateLimits,
 		private readonly audit: AuditLogService,
-		private readonly events: EventBus
+		private readonly events: EventBus,
+		@Inject(APP_CONFIG) private readonly config: AppConfig
 	) {}
 
 	/**
@@ -57,8 +60,14 @@ export class SessionService {
 	}
 
 	async login(email: string, password: string, ip: string): Promise<SignedIn> {
-		await this.limits.enforce([RATE_LIMITS.loginIp, ip], [RATE_LIMITS.loginEmail, email]);
-		const user = await this.users.findByEmail(email);
+		await this.limits.enforce([RATE_LIMITS.loginIp, ip]);
+		const directUser = await this.users.findByEmail(email);
+		const accountEmail =
+			!directUser && this.config.evaluationSignup && KAIST_EMAIL_PATTERN.test(email)
+				? evaluationEmail(email, this.config.jweSecret)
+				: email;
+		await this.limits.enforce([RATE_LIMITS.loginEmail, accountEmail]);
+		const user = accountEmail === email ? directUser : await this.users.findByEmail(accountEmail);
 		const ok = user
 			? await this.passwords.verify(password, user.passwordHash)
 			: await this.passwords.verifyDummy(password);
@@ -66,7 +75,7 @@ export class SessionService {
 		if (!canSignIn(user)) throw unverified();
 		const { token, claims } = await this.tokens.issue(user.id, user.tokenVersion);
 		await this.recordLogin(user.id, claims.jti);
-		await this.limits.reset(RATE_LIMITS.loginEmail, email);
+		await this.limits.reset(RATE_LIMITS.loginEmail, accountEmail);
 		return { user: await this.users.toCurrentUser(user), token };
 	}
 

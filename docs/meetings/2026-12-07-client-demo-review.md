@@ -23,7 +23,7 @@ kept in this record.
 | --- | --- | --- | --- |
 | 1 | **Password reset code.** The website offers a password reset, but the reset code is not displayed, so testers cannot set a new password. Since email delivery is set aside for now, show the reset code on the screen for testing, like the registration verification code. | Functional | #129, PR #130 |
 | 2 | **Exchange details.** The exchange details section takes up a lot of space in the chat and partly hides the conversation. Let users collapse or hide it when they do not need it. | UI/UX suggestion, not required by the SRS | #127, PR #128 |
-| 3 | **Notification count.** The number next to the notification icon is partly cut off. Adjust its position or spacing so the whole number is visible. | UI/UX suggestion, not required by the SRS | #125, PR #NaN |
+| 3 | **Notification count.** The number next to the notification icon is partly cut off. Adjust its position or spacing so the whole number is visible. | UI/UX suggestion, not required by the SRS | #125, PR #126 |
 
 Notes on the follow-up:
 

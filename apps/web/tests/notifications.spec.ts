@@ -1,4 +1,4 @@
-import { expect, test, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Locator, type WebSocketRoute } from '@playwright/test';
 import { SESSION_COOKIE, type AppNotification, type CurrentUser } from '@karketplace/contracts';
 
 const time = '2026-11-20T10:00:00.000Z';
@@ -123,3 +123,59 @@ test('FR-MSG-04 and FR-EX-04: browse the inbox, open an alert and refresh unread
 	await expect(page.getByRole('button', { name: /New message.*unread/ })).toHaveCount(0);
 	expect(bulkReads).toBe(1);
 });
+
+test('FR-MSG-04: unread counts stay whole beside the desktop navigation icons', async ({
+	page,
+	context,
+	baseURL
+}) => {
+	if (!baseURL) throw new Error('Playwright baseURL is required.');
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await context.addCookies([
+		{ name: SESSION_COOKIE, value: 'badge-fixture', url: baseURL, httpOnly: true }
+	]);
+	await page.routeWebSocket('**/ws', () => {});
+	await page.route('**/api/v1/**', (route) => {
+		switch (new URL(route.request().url()).pathname) {
+			case '/api/v1/me':
+				return route.fulfill({ json: { data: student } });
+			case '/api/v1/me/unread-counts':
+				return route.fulfill({ json: { data: { notifications: 12, messages: 12 } } });
+			case '/api/v1/notifications':
+				return route.fulfill({ json: { data: [], page: { nextCursor: null } } });
+			default:
+				return route.fulfill({ status: 404, json: { code: 'NOT_FOUND', message: 'Not found.' } });
+		}
+	});
+
+	await page.goto('/notifications');
+	await page.mouse.move(700, 500);
+	const rail = page.getByRole('navigation', { name: 'Primary', exact: true });
+	const messages = rail.getByRole('link', { name: 'Messages, 12 unread' }).getByText('12');
+	const notifications = page
+		.getByRole('link', { name: 'Notifications, 12 unread' })
+		.getByText('12');
+	await expect(rail).toHaveCSS('width', '80px');
+	await expect(messages).toBeVisible();
+	expect(await paintedCorners(messages)).toBe(4);
+	expect(await paintedCorners(notifications)).toBe(4);
+
+	await rail.hover();
+	await expect(rail).toHaveCSS('width', '192px');
+	expect(await paintedCorners(messages)).toBe(4);
+});
+
+/** How many corners of a count's digits the page paints, rather than clipping away. */
+function paintedCorners(count: Locator) {
+	return count.evaluate((element) => {
+		const range = document.createRange();
+		range.selectNodeContents(element);
+		const { left, right, top, bottom } = range.getBoundingClientRect();
+		return [
+			[left + 1, top + 1],
+			[right - 1, top + 1],
+			[left + 1, bottom - 1],
+			[right - 1, bottom - 1]
+		].filter(([x, y]) => element.contains(document.elementFromPoint(x!, y!))).length;
+	});
+}

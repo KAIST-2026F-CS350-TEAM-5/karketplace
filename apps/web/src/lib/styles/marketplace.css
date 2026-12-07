@@ -109,6 +109,18 @@
 		display: block;
 	}
 
+	.market-nav-badge {
+		min-width: 1rem;
+		border-radius: 9999px;
+		padding-inline: 0.25rem;
+		background: var(--background);
+		color: var(--primary);
+		font-size: 0.75rem;
+		font-weight: 600;
+		line-height: 1rem;
+		text-align: center;
+	}
+
 	.market-heading {
 		font-size: clamp(1.75rem, 3vw, 2rem);
 		font-weight: 700;
@@ -407,12 +419,13 @@
 		}
 
 		.market-rail .market-nav-link {
-			overflow: hidden;
 			white-space: nowrap;
 		}
 
+		/* The label clips itself, so the link can show its unread count past its rounded edge. */
 		.market-rail .market-nav-label {
 			max-width: 0;
+			overflow: hidden;
 			opacity: 0;
 			white-space: nowrap;
 			transition: opacity 120ms ease;
@@ -423,15 +436,24 @@
 			opacity: 1;
 		}
 
+		/* Collapsed: a filled count on the icon's top corner, like the notification bell's. */
 		.market-rail .market-nav-badge {
 			position: absolute;
-			top: 0;
-			right: 0;
+			top: 0.125rem;
+			left: 1.75rem;
+			background: var(--primary);
+			color: var(--primary-foreground);
+			box-shadow: 0 0 0 2px var(--background);
+			font-size: 0.625rem;
 		}
 
 		.market-rail:is(:hover, :has(:focus-visible)) .market-nav-badge {
 			position: static;
 			margin-inline-start: auto;
+			background: var(--background);
+			color: var(--primary);
+			box-shadow: none;
+			font-size: 0.75rem;
 		}
 
 		@media (prefers-reduced-motion: reduce) {

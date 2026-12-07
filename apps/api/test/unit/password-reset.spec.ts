@@ -2,6 +2,7 @@ import { setImmediate as settle } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppError } from '../../src/common/errors/app-error.js';
 import { PasswordResetService } from '../../src/modules/auth/password-reset.service.js';
+import { RegistrationService } from '../../src/modules/auth/registration.service.js';
 import { SessionService } from '../../src/modules/auth/session.service.js';
 import type { UserRecord } from '../../src/modules/users/user.repository.js';
 import { startAccounts, type Accounts } from './support/accounts.js';
@@ -173,6 +174,104 @@ describe('FR-AUTH-10: a password is reset with an emailed code', () => {
 		expect(
 			(await failure(reset.reset({ email, code: '123456', password: newPassword }, IP))).code
 		).toBe('EXPIRED_CODE');
+	});
+});
+
+describe('FR-AUTH-10: an evaluation account gets its reset code on screen', () => {
+	const signInEmail = 'evaluator@kaist.ac.kr';
+	const noAccount = {
+		code: 'NOT_FOUND',
+		message: 'No evaluation account uses this address.',
+		fieldErrors: { email: 'No evaluation account uses this address.' }
+	};
+	let evaluation: Accounts;
+	let resets: PasswordResetService;
+
+	beforeEach(async () => {
+		evaluation = await startAccounts({ PUBLIC_EVALUATION_SIGNUP: 'true' });
+		resets = evaluation.get(PasswordResetService);
+	});
+
+	afterEach(async () => {
+		await evaluation.close();
+	});
+
+	/** Sign up through evaluation signup; verify unless `pending`. Returns the generated address. */
+	async function evaluationAccount(address = signInEmail, pending = false): Promise<string> {
+		const registrations = evaluation.get(RegistrationService);
+		const receipt = await registrations.registerEvaluation(
+			{ name: 'Evaluator', email: address, password: oldPassword },
+			IP
+		);
+		if (!pending) await registrations.verifyEmail(receipt.email, receipt.verificationCode);
+		return receipt.email;
+	}
+
+	it('is unavailable while evaluation signup is off', async () => {
+		expect(answer(await failure(reset.requestEvaluation(email, IP)))).toEqual({
+			code: 'NOT_FOUND',
+			message: 'Evaluation password reset is unavailable.',
+			fieldErrors: undefined
+		});
+		expect(accounts.valkey.keys()).not.toContain(`kp:code:reset:${email}`);
+	});
+
+	it('answers a code for the generated address that resets the password, and emails nothing', async () => {
+		const generated = await evaluationAccount();
+		const evaluationSessions = evaluation.get(SessionService);
+		const { token } = await evaluationSessions.login(signInEmail, oldPassword, IP);
+
+		const answer = await resets.requestEvaluation(signInEmail, IP);
+		expect(answer.email).toBe(generated);
+		expect(answer.resetCode).toMatch(/^\d{6}$/);
+		expect(evaluation.outbox.sent).toEqual([]);
+
+		await resets.reset({ email: answer.email, code: answer.resetCode, password: newPassword }, IP);
+		expect((await failure(evaluationSessions.login(signInEmail, oldPassword, IP))).code).toBe(
+			'INVALID_CREDENTIALS'
+		);
+		const { user } = await evaluationSessions.login(signInEmail, newPassword, IP);
+		expect(user.email).toBe(generated);
+		expect(await evaluationSessions.authenticate(token)).toBeNull();
+	});
+
+	it('answers a new code only 60 seconds after the previous one', async () => {
+		await evaluationAccount();
+		await resets.requestEvaluation(signInEmail, IP);
+
+		const early = await failure(resets.requestEvaluation(signInEmail, IP));
+		expect(early).toMatchObject({ code: 'RATE_LIMITED', retryAfter: 60 });
+		expect(early.message).toBe('You can request another code in 60 seconds.');
+
+		evaluation.valkey.advance(60_000);
+		const later = await resets.requestEvaluation(signInEmail, IP);
+		await resets.reset({ email: later.email, code: later.resetCode, password: newPassword }, IP);
+	});
+
+	it('gives no code for an unknown address, an unverified evaluation account, or an address with an account of its own', async () => {
+		expect(answer(await failure(resets.requestEvaluation('nobody@kaist.ac.kr', IP)))).toEqual(
+			noAccount
+		);
+
+		await evaluationAccount('pending@kaist.ac.kr', true);
+		expect(answer(await failure(resets.requestEvaluation('pending@kaist.ac.kr', IP)))).toEqual(
+			noAccount
+		);
+
+		const generated = await evaluationAccount();
+		evaluation.users.add({ email: signInEmail }, 'owner password');
+		expect(answer(await failure(resets.requestEvaluation(signInEmail, IP)))).toEqual(noAccount);
+
+		expect(evaluation.valkey.keys().filter((key) => key.startsWith('kp:code:reset:'))).toEqual([]);
+		expect(evaluation.valkey.keys()).not.toContain(`kp:code:reset:${generated}`);
+		expect(evaluation.outbox.sent).toEqual([]);
+	});
+
+	it('refuses the 31st request from one client within an hour', async () => {
+		for (let i = 0; i < 30; i++)
+			await failure(resets.requestEvaluation(`nobody${i}@kaist.ac.kr`, IP));
+
+		expect((await failure(resets.requestEvaluation(signInEmail, IP))).code).toBe('RATE_LIMITED');
 	});
 });
 

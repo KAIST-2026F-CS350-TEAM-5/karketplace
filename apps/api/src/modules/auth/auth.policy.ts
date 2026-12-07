@@ -43,6 +43,8 @@ export const messages = {
 	noPendingSignUp: 'No pending registration for this email. Sign up first.',
 	/** The resend message, and the email field message of both NOT_FOUND answers. */
 	noPending: 'No pending registration for this email.',
+	/** requestEvaluationPasswordReset's NOT_FOUND, also the email field's message. */
+	noEvaluationAccount: 'No evaluation account uses this address.',
 	codeExpiredField: 'Code expired.',
 	codeWrongField: 'Incorrect code.',
 	adminOnly: 'Only administrators can use moderation tools.',

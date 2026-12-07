@@ -78,6 +78,15 @@ export class AuthController {
 		await this.passwordReset.request(body.email, ip);
 	}
 
+	@Endpoint(routes.requestEvaluationPasswordReset)
+	@Header('Cache-Control', 'no-store')
+	requestEvaluationPasswordReset(
+		@ValidBody() body: RouteBodyOutput<typeof routes.requestEvaluationPasswordReset>,
+		@ClientIp() ip: string
+	): Promise<EndpointReturn<typeof routes.requestEvaluationPasswordReset>> {
+		return this.passwordReset.requestEvaluation(body.email, ip);
+	}
+
 	@Endpoint(routes.resetPassword)
 	async resetPassword(
 		@ValidBody() body: RouteBodyOutput<typeof routes.resetPassword>,

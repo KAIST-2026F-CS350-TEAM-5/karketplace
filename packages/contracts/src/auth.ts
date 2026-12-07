@@ -7,6 +7,7 @@ export const AUTH_PATHS = {
 	login: '/auth/login',
 	logout: '/auth/logout',
 	requestPasswordReset: '/auth/request-password-reset',
+	requestEvaluationPasswordReset: '/auth/evaluation-password-reset',
 	resetPassword: '/auth/reset-password',
 	getMe: '/me'
 } as const;
@@ -26,6 +27,11 @@ export interface RegisterInput extends LoginInput {
 
 export interface EvaluationRegistration extends EmailInput {
 	verificationCode: string;
+}
+
+/** `email` is the evaluation account's generated address, the one `resetPassword` takes. */
+export interface EvaluationPasswordReset extends EmailInput {
+	resetCode: string;
 }
 
 export const EVALUATION_EMAIL_DOMAIN = 'karketplace.invalid';

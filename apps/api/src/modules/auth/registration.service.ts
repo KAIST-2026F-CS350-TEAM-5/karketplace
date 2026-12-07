@@ -58,7 +58,7 @@ export class RegistrationService {
 		}
 		const wait = await this.codes.claimResendSlot('verify', email);
 		if (wait !== null) throw rateLimited(messages.resendWait(wait), wait);
-		return { email, verificationCode: await this.codes.issueForEvaluationSignup(email) };
+		return { email, verificationCode: await this.codes.issueForEvaluation('verify', email) };
 	}
 
 	private limitRegistrations(email: string, ip: string): Promise<void> {

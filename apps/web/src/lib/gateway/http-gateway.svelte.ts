@@ -12,6 +12,7 @@ import {
 	type ConversationSummary,
 	type CurrentUser,
 	type EmailInput,
+	type EvaluationPasswordReset,
 	type EvaluationRegistration,
 	type Listing,
 	type ListingInput,
@@ -184,6 +185,15 @@ export class HttpGateway implements KarketplaceGateway {
 
 	requestPasswordReset(input: EmailInput) {
 		return this.#postEmpty(AUTH_PATHS.requestPasswordReset, input);
+	}
+
+	requestEvaluationPasswordReset(input: EmailInput) {
+		const route = routes.requestEvaluationPasswordReset;
+		return this.#transport.request<EvaluationPasswordReset>({
+			path: route.path,
+			method: route.method,
+			body: input
+		});
 	}
 
 	resetPassword(input: ResetPasswordInput) {

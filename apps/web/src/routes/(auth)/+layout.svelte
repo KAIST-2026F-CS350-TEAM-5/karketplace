@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { setPasswordResetCode, type PasswordResetCode } from '#lib/client/password-reset-code.ts';
 	import {
 		setSignupVerification,
 		type SignupVerification
@@ -10,6 +11,8 @@
 	let { children }: LayoutProps = $props();
 	const verification = $state<SignupVerification>({ receipt: null });
 	setSignupVerification(verification);
+	const resetCode = $state<PasswordResetCode>({ receipt: null });
+	setPasswordResetCode(resetCode);
 </script>
 
 <AuthFrame signIn={page.route.id === '/(auth)/login'}>

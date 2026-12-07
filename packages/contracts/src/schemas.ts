@@ -206,16 +206,19 @@ export const RegisterSchema = form({
 	password: newPassword
 });
 
+/** A KAIST address, or the generated address an evaluation account's on-screen codes are for. */
+const codeEmail = v.pipe(
+	email,
+	v.maxLength(EMAIL_MAX, NOT_KAIST),
+	v.check((value) => KAIST_EMAIL_PATTERN.test(value) || isEvaluationEmail(value), NOT_KAIST)
+);
+
 export const VerifyEmailSchema = form({
-	email: v.pipe(
-		email,
-		v.maxLength(EMAIL_MAX, NOT_KAIST),
-		v.check((value) => KAIST_EMAIL_PATTERN.test(value) || isEvaluationEmail(value), NOT_KAIST)
-	),
+	email: codeEmail,
 	code: code('The code has 6 digits.')
 });
 
-/** `resendVerification` and `requestPasswordReset`. */
+/** `resendVerification`, `requestPasswordReset` and `requestEvaluationPasswordReset`. */
 export const EmailSchema = form({ email: kaistEmail });
 
 /** Any address and any stored password: a wrong one is INVALID_CREDENTIALS, not VALIDATION. */
@@ -230,7 +233,7 @@ export const LoginSchema = form({
 });
 
 export const ResetPasswordSchema = form({
-	email: kaistEmail,
+	email: codeEmail,
 	code: code('Enter the 6-digit code.'),
 	password: newPassword
 });

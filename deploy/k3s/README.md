@@ -145,7 +145,9 @@ After editing `configmap.yaml` or `secret.yaml`, apply again and restart the pod
 For a shared evaluation link, set `PUBLIC_EVALUATION_SIGNUP: 'true'` in the ConfigMap and restart
 the API and web deployments. Evaluators enter their KAIST address and chosen password, then enter
 the verification code shown on the confirmation screen. They sign in with the same address and
-password. The code activates a separate student identity for evaluation.
+password. The code activates a separate student identity for evaluation. "Forgot password" shows
+such an identity's reset code on screen as well; an address with an ordinary account still gets
+its reset code by email only.
 
 Students sign up in the web app with a `.kaist.ac.kr` address. With `EMAIL_SENDER=log` the API
 prints every email, including the verification and password reset codes, to its log (newest last):

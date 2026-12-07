@@ -441,7 +441,7 @@ All paths are relative to /api/v1. The route table, request schemas and error co
 | Area | Method and path | Function |
 | :---- | :---- | :---- |
 | Authentication | POST /auth/{register, verify-email, resend-code, login, logout, request-password-reset, reset-password}; GET /me | Account creation with name and password, verification, session, password reset (FR-AUTH-09, FR-AUTH-10) |
-| Evaluation signup | POST /auth/evaluation-registration | With `PUBLIC_EVALUATION_SIGNUP` enabled, accept the normal signup fields and return the code for a separate evaluation identity. Confirm the code through `POST /auth/verify-email` and sign in with the entered KAIST address and password. |
+| Evaluation signup | POST /auth/evaluation-registration; POST /auth/evaluation-password-reset | With `PUBLIC_EVALUATION_SIGNUP` enabled, accept the normal signup fields and return the code for a separate evaluation identity. Confirm the code through `POST /auth/verify-email` and sign in with the entered KAIST address and password. A forgotten password: the evaluation reset takes that KAIST address and returns a reset code for the evaluation identity, confirmed through `POST /auth/reset-password`; addresses with an ordinary account get no code there (FR-AUTH-10). |
 | Images | POST /uploads/images; GET /images/{id} | Upload one photograph (re-encoded to WebP); authorized image read |
 | Listings | GET, POST /listings; GET, PATCH, DELETE /listings/{id}; POST /listings/{id}/complete-external | Search, create, detail, edit, remove, External Completion |
 | Item requests | GET, POST /requests; GET, PATCH, DELETE /requests/{id}; POST /requests/{id}/{responses, fulfill, cancel} | Board with q, category, desiredCondition and sort (FR-REQ-09); response opens a conversation |

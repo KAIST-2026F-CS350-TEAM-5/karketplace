@@ -409,6 +409,42 @@ test('FR-EX-01: propose in Korea time and keep the input after a validation erro
 	expect(fixture.replyPaths[0]).toMatch(/\/withdraw$/);
 });
 
+test('FR-EX-02: hide the exchange details in chat and still see what needs a reply', async ({
+	page,
+	baseURL
+}) => {
+	const date = future();
+	const pending = proposedTransaction({ scheduledAt: date.utc, location: 'N1 lobby' }, buyer.id);
+	await mockExchange(page, baseURL, pending);
+	await page.goto(path);
+	const exchange = page.getByRole('region', { name: 'Exchange', exact: true });
+	const history = page.getByRole('log', { name: 'Message history' });
+	const accept = exchange.getByRole('button', { name: 'Accept', exact: true });
+	const hide = exchange.getByRole('button', { name: 'Hide details' });
+	const show = exchange.getByRole('button', { name: 'Show details' });
+	await expect(accept).toBeVisible();
+	await expect(hide).toHaveAttribute('aria-expanded', 'true');
+	const expandedHistory = (await history.boundingBox())?.height ?? 0;
+
+	await hide.click();
+	await expect(accept).toBeHidden();
+	await expect(show).toHaveAttribute('aria-expanded', 'false');
+	await expect(exchange.getByText('A meetup proposal is waiting for your reply.')).toBeVisible();
+	await expect
+		.poll(async () => (await history.boundingBox())?.height ?? 0)
+		.toBeGreaterThan(expandedHistory + 100);
+
+	await page.reload();
+	await expect(show).toBeVisible();
+	await expect(accept).toBeHidden();
+	await show.click();
+	await accept.click();
+	await expect(exchange.getByText('Meetup confirmed', { exact: true })).toBeVisible();
+	await hide.click();
+	await expect(exchange.getByText(/KST · N1 lobby$/)).toBeVisible();
+	await expect(exchange.getByText('Agreed time and place')).toBeHidden();
+});
+
 test('FR-EX-02/03: accept, suggest a change and refresh transaction history', async ({
 	page,
 	baseURL

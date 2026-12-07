@@ -1,6 +1,7 @@
-# Written demo review from Team 14, 7 December 2026
+# Second client meeting with Team 14: written demo review, 7 December 2026
 
-- Form: in writing. Team 14 sent a review document after the demo; no meeting was held.
+- Form: written review exchange, counted as the second client meeting. Both teams agreed on 30
+  November to count the prototype exchange and the written reviews as Meeting 2.
 - Team 14 (client) reviewed the Karketplace demo website. Team 5 (developers) received the review.
 - Inputs: Karketplace SRS v1.0 (Team 14), the demo website
 

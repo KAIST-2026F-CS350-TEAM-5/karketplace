@@ -32,10 +32,7 @@
 				>{mobile ? (item.shortLabel ?? item.label) : item.label}</span
 			>
 			{#if item.badge}
-				<span
-					class="market-nav-badge min-w-4 rounded-full bg-background px-1 text-xs font-semibold text-primary"
-					aria-hidden="true">{item.badge}</span
-				>
+				<span class="market-nav-badge" aria-hidden="true">{item.badge}</span>
 			{/if}
 		</a>
 	{/each}

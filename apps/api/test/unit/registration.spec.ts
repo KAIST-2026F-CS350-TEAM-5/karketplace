@@ -67,6 +67,67 @@ describe('FR-AUTH-01: a KAIST address registers a pending account and gets a cod
 	});
 });
 
+describe('Evaluation signup', () => {
+	it('requires the evaluation setting before creating an account', async () => {
+		await expect(registration.registerEvaluation(signUp, IP)).rejects.toMatchObject({
+			code: 'NOT_FOUND'
+		});
+		expect(accounts.users.count()).toBe(0);
+	});
+
+	it('verifies a separate student identity and signs in with the entered address', async () => {
+		const evaluation = await startAccounts({ PUBLIC_EVALUATION_SIGNUP: 'true' });
+		try {
+			const registrations = evaluation.get(RegistrationService);
+			const sessions = evaluation.get(SessionService);
+			const receipt = await registrations.registerEvaluation(signUp, IP);
+
+			expect(receipt.email).toMatch(/^evaluation-[a-f0-9]{32}@karketplace\.invalid$/);
+			expect(receipt.verificationCode).toMatch(/^\d{6}$/);
+			expect(evaluation.outbox.sent).toHaveLength(0);
+			expect(evaluation.users.row(email)).toBeUndefined();
+			expect(evaluation.users.row(receipt.email)).toMatchObject({
+				role: 'STUDENT',
+				status: 'PENDING'
+			});
+
+			await expect(sessions.login(email, signUp.password, IP)).rejects.toMatchObject({
+				code: 'UNVERIFIED'
+			});
+			await expect(
+				registrations.registerEvaluation({ ...signUp, password: 'different password' }, IP)
+			).rejects.toMatchObject({ code: 'DUPLICATE_EMAIL' });
+			await expect(registrations.registerEvaluation(signUp, IP)).rejects.toMatchObject({
+				code: 'RATE_LIMITED'
+			});
+			evaluation.valkey.advance(60_000);
+			const retried = await registrations.registerEvaluation(signUp, IP);
+			expect(retried.email).toBe(receipt.email);
+			expect(evaluation.users.count()).toBe(1);
+
+			await registrations.verifyEmail(retried.email, retried.verificationCode);
+			const { user } = await sessions.login(email, signUp.password, IP);
+			expect(user).toMatchObject({ email: receipt.email, role: 'STUDENT' });
+			expect(evaluation.valkey.keys()).not.toContain(`kp:code:verify:${receipt.email}`);
+
+			const existing = evaluation.users.add(
+				{ email, displayName: 'First Owner' },
+				'owner password'
+			);
+			await expect(registrations.registerEvaluation(signUp, IP)).rejects.toMatchObject({
+				code: 'DUPLICATE_EMAIL'
+			});
+			await expect(sessions.login(email, signUp.password, IP)).rejects.toMatchObject({
+				code: 'INVALID_CREDENTIALS'
+			});
+			expect((await sessions.login(email, 'owner password', IP)).user.id).toBe(existing.id);
+			expect(evaluation.users.row(email)).toEqual(existing);
+		} finally {
+			await evaluation.close();
+		}
+	});
+});
+
 describe('BR-01: one account per address', () => {
 	it('refuses the address of an active account and changes nothing', async () => {
 		const existing = accounts.users.add({ email, displayName: 'First Owner' });

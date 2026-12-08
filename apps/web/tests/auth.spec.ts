@@ -155,13 +155,13 @@ test('responsive sign-in keeps labelled controls and the return path on a narrow
 	await expect(page.getByRole('heading', { name: 'Sign in' })).toBeAttached();
 	await expect(page.getByPlaceholder('Email')).toHaveAccessibleName('KAIST email');
 	await expect(page.getByPlaceholder('Password')).toHaveAccessibleName('Password');
-	await expect(page.getByRole('link', { name: 'Sign up', exact: true })).toHaveAttribute(
+	await expect(page.getByRole('link', { name: 'Sign up', exact: true })).toHaveJSProperty(
 		'href',
-		'/signup?next=%2Faccount%3Fview%3Dmobile'
+		new URL('/signup?next=%2Faccount%3Fview%3Dmobile', page.url()).href
 	);
-	await expect(page.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute(
+	await expect(page.getByRole('link', { name: 'Forgot password?' })).toHaveJSProperty(
 		'href',
-		'/forgot-password?next=%2Faccount%3Fview%3Dmobile'
+		new URL('/forgot-password?next=%2Faccount%3Fview%3Dmobile', page.url()).href
 	);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();

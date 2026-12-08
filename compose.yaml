@@ -40,6 +40,7 @@ x-api-environment: &api-environment
   # dropped).
   APP_ORIGIN: ${APP_ORIGIN:-http://localhost:8080},${KARKETPLACE_DEV_ORIGIN:-}
   COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  PUBLIC_EVALUATION_SIGNUP: ${PUBLIC_EVALUATION_SIGNUP:-false}
   EMAIL_SENDER: ${EMAIL_SENDER:-log}
   RESEND_API_KEY: ${RESEND_API_KEY:-}
   EMAIL_FROM: ${EMAIL_FROM:-Karketplace <no-reply@karketplace.local>}
@@ -146,6 +147,7 @@ services:
       PORT: '3000'
       # One origin: the URL the browser opens, through the proxy.
       ORIGIN: ${APP_ORIGIN:-http://localhost:8080}
+      PUBLIC_EVALUATION_SIGNUP: ${PUBLIC_EVALUATION_SIGNUP:-false}
     healthcheck:
       test:
         - CMD

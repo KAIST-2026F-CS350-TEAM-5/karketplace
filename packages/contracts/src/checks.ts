@@ -5,6 +5,7 @@
 import type {
 	AUTH_PATHS,
 	EmailInput,
+	EvaluationPasswordReset,
 	LoginInput,
 	RegisterInput,
 	ResetPasswordInput,
@@ -79,6 +80,7 @@ export type AuthBodiesAcceptGatewayInputs = [
 	Assert<Sendable<EmailInput, RouteBodyInput<Routes['resendVerification']>>>,
 	Assert<Sendable<LoginInput, RouteBodyInput<Routes['login']>>>,
 	Assert<Sendable<EmailInput, RouteBodyInput<Routes['requestPasswordReset']>>>,
+	Assert<Sendable<EmailInput, RouteBodyInput<Routes['requestEvaluationPasswordReset']>>>,
 	Assert<Sendable<ResetPasswordInput, RouteBodyInput<Routes['resetPassword']>>>
 ];
 
@@ -90,6 +92,7 @@ export type AuthResponsesMatchGateway = [
 	Assert<Same<RouteData<Routes['login']>, CurrentUser>>,
 	Assert<Same<RouteData<Routes['logout']>, null>>,
 	Assert<Same<RouteData<Routes['requestPasswordReset']>, null>>,
+	Assert<Same<RouteData<Routes['requestEvaluationPasswordReset']>, EvaluationPasswordReset>>,
 	Assert<Same<RouteData<Routes['resetPassword']>, null>>,
 	Assert<Same<RouteData<Routes['getMe']>, CurrentUser>>
 ];

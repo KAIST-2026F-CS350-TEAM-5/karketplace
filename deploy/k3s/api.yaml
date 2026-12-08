@@ -169,6 +169,12 @@ spec:
                   name: karketplace-config
                   key: PUBLIC_BASE_PATH
                   optional: true
+            - name: PUBLIC_EVALUATION_SIGNUP
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: PUBLIC_EVALUATION_SIGNUP
+                  optional: true
             - name: COOKIE_SECURE
               valueFrom:
                 configMapKeyRef:

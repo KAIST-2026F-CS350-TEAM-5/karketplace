@@ -12,6 +12,7 @@
 		normalizedEmail,
 		passwordError
 	} from '#lib/client/auth-validation.ts';
+	import { getPasswordResetCode } from '#lib/client/password-reset-code.ts';
 	import FormAlert from '#lib/components/app/form-alert.svelte';
 	import AuthCard from '#lib/components/auth/auth-card.svelte';
 	import AuthForm from '#lib/components/auth/auth-form.svelte';
@@ -20,7 +21,11 @@
 	import { useGateway } from '#lib/gateway/context.ts';
 
 	const gateway = useGateway();
+	const resetCode = getPasswordResetCode();
 	const next = $derived(page.url.searchParams.get('next'));
+	const evaluation = $derived(
+		resetCode.receipt?.signInEmail === page.state.authEmail ? resetCode.receipt : null
+	);
 
 	async function submit(form: FormData) {
 		const email = normalizedEmail(form);
@@ -34,12 +39,15 @@
 				password === field(form, 'confirmPassword') ? undefined : 'Passwords do not match.'
 		});
 		if (invalid) return invalid;
-		const result = await gateway.resetPassword({ email, code, password });
+		// An evaluation code is for the account's generated address, not the one typed to sign in.
+		const receipt = evaluation;
+		const result = await gateway.resetPassword({ email: receipt?.email ?? email, code, password });
 		if (result.ok && page.route.id === '/(auth)/reset-password') {
 			await goto(withAuthReturn(resolve('/(auth)/login'), next), {
 				replace: true,
 				state: { authEmail: email, authNotice: 'reset' }
 			});
+			resetCode.receipt = null;
 		}
 		return result;
 	}
@@ -48,7 +56,14 @@
 <svelte:head><title>Choose a new password · Karketplace</title></svelte:head>
 
 <AuthCard title="Choose a new password">
-	{#if page.state.authEmail}
+	{#if evaluation}
+		<div class="mb-5 space-y-1 rounded-xl border border-border bg-muted px-4 py-3 text-sm">
+			<p class="text-muted-foreground">Your reset code</p>
+			<output class="font-mono text-2xl font-semibold tracking-widest" aria-label="Shown reset code"
+				>{evaluation.resetCode}</output
+			>
+		</div>
+	{:else if page.state.authEmail}
 		<FormAlert tone="info" class="mb-5"
 			>If an account exists for that address, a reset code is on its way.</FormAlert
 		>
@@ -61,6 +76,7 @@
 				type="email"
 				autocomplete="username"
 				value={page.state.authEmail}
+				readonly={evaluation !== null}
 				error={errors.email}
 			/>
 			<AuthInput

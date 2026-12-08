@@ -12,12 +12,16 @@
 		normalizedEmail,
 		passwordError
 	} from '#lib/client/auth-validation.ts';
+	import { getSignupVerification } from '#lib/client/signup-verification.ts';
 	import AuthCard from '#lib/components/auth/auth-card.svelte';
 	import AuthForm from '#lib/components/auth/auth-form.svelte';
 	import AuthInput from '#lib/components/auth/auth-input.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { useGateway } from '#lib/gateway/context.ts';
+	import type { PageProps } from './$types';
 
+	let { data }: PageProps = $props();
+	const verification = getSignupVerification();
 	const gateway = useGateway();
 	const next = $derived(page.url.searchParams.get('next'));
 
@@ -33,11 +37,19 @@
 				password === field(form, 'confirmPassword') ? undefined : 'Passwords do not match.'
 		});
 		if (invalid) return invalid;
-		const result = await gateway.register({ name, email, password });
+		const input = { name, email, password };
+		const result = data.evaluationSignup
+			? await gateway.registerEvaluation(input)
+			: await gateway.register(input);
 		if (result.ok && page.route.id === '/(auth)/signup') {
+			const account = result.data;
+			verification.receipt =
+				'verificationCode' in account && typeof account.verificationCode === 'string'
+					? { email: account.email, verificationCode: account.verificationCode, signInEmail: email }
+					: null;
 			await goto(withAuthReturn(resolve('/(auth)/verify-email'), next), {
 				state: {
-					authEmail: result.data.email,
+					authEmail: verification.receipt?.signInEmail ?? result.data.email,
 					authResendAt: Date.now() + VERIFICATION_RESEND_INTERVAL_SECONDS * 1000
 				}
 			});
@@ -57,6 +69,7 @@
 				label="KAIST email"
 				type="email"
 				autocomplete="username"
+				value={page.state.authEmail}
 				error={errors.email}
 			/>
 			<AuthInput

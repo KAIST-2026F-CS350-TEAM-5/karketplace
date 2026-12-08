@@ -1,4 +1,4 @@
-import { Controller, Res } from '@nestjs/common';
+import { Controller, Header, Res } from '@nestjs/common';
 import { routes, type RouteBodyOutput } from '@karketplace/contracts';
 import type { Response } from 'express';
 import { CurrentSession, type SessionInfo } from '../../common/auth/auth.decorators.js';
@@ -24,6 +24,15 @@ export class AuthController {
 		@ClientIp() ip: string
 	): Promise<EndpointReturn<typeof routes.register>> {
 		return this.registration.register(body, ip);
+	}
+
+	@Endpoint(routes.registerEvaluation)
+	@Header('Cache-Control', 'no-store')
+	registerEvaluation(
+		@ValidBody() body: RouteBodyOutput<typeof routes.registerEvaluation>,
+		@ClientIp() ip: string
+	): Promise<EndpointReturn<typeof routes.registerEvaluation>> {
+		return this.registration.registerEvaluation(body, ip);
 	}
 
 	@Endpoint(routes.verifyEmail)
@@ -67,6 +76,15 @@ export class AuthController {
 		@ClientIp() ip: string
 	): Promise<EndpointReturn<typeof routes.requestPasswordReset>> {
 		await this.passwordReset.request(body.email, ip);
+	}
+
+	@Endpoint(routes.requestEvaluationPasswordReset)
+	@Header('Cache-Control', 'no-store')
+	requestEvaluationPasswordReset(
+		@ValidBody() body: RouteBodyOutput<typeof routes.requestEvaluationPasswordReset>,
+		@ClientIp() ip: string
+	): Promise<EndpointReturn<typeof routes.requestEvaluationPasswordReset>> {
+		return this.passwordReset.requestEvaluation(body.email, ip);
 	}
 
 	@Endpoint(routes.resetPassword)

@@ -11,6 +11,7 @@
  *   ownership) are not here; they are listed beside each route in `routes.ts`.
  */
 import * as v from 'valibot';
+import { isEvaluationEmail } from './auth.ts';
 import {
 	CATEGORIES,
 	CONDITIONS,
@@ -191,23 +192,33 @@ export const NotificationPreferencesSchema = v.object({
 
 /* ------------------------------------------------------------------ authentication */
 
+const accountName = v.pipe(
+	v.string(`Enter your name (at least ${NAME_MIN} characters).`),
+	v.trim(),
+	v.minLength(NAME_MIN, `Enter your name (at least ${NAME_MIN} characters).`),
+	v.maxLength(NAME_MAX, `Keep your name under ${NAME_MAX} characters.`),
+	storable('Remove unsupported characters from your name.')
+);
+
 export const RegisterSchema = form({
-	name: v.pipe(
-		v.string(`Enter your name (at least ${NAME_MIN} characters).`),
-		v.trim(),
-		v.minLength(NAME_MIN, `Enter your name (at least ${NAME_MIN} characters).`),
-		v.maxLength(NAME_MAX, `Keep your name under ${NAME_MAX} characters.`)
-	),
+	name: accountName,
 	email: kaistEmail,
 	password: newPassword
 });
 
+/** A KAIST address, or the generated address an evaluation account's on-screen codes are for. */
+const codeEmail = v.pipe(
+	email,
+	v.maxLength(EMAIL_MAX, NOT_KAIST),
+	v.check((value) => KAIST_EMAIL_PATTERN.test(value) || isEvaluationEmail(value), NOT_KAIST)
+);
+
 export const VerifyEmailSchema = form({
-	email: kaistEmail,
+	email: codeEmail,
 	code: code('The code has 6 digits.')
 });
 
-/** `resendVerification` and `requestPasswordReset`. */
+/** `resendVerification`, `requestPasswordReset` and `requestEvaluationPasswordReset`. */
 export const EmailSchema = form({ email: kaistEmail });
 
 /** Any address and any stored password: a wrong one is INVALID_CREDENTIALS, not VALIDATION. */
@@ -222,7 +233,7 @@ export const LoginSchema = form({
 });
 
 export const ResetPasswordSchema = form({
-	email: kaistEmail,
+	email: codeEmail,
 	code: code('Enter the 6-digit code.'),
 	password: newPassword
 });

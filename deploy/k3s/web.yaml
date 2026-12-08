@@ -61,6 +61,12 @@ spec:
                 configMapKeyRef:
                   name: karketplace-config
                   key: APP_ORIGIN
+            - name: PUBLIC_EVALUATION_SIGNUP
+              valueFrom:
+                configMapKeyRef:
+                  name: karketplace-config
+                  key: PUBLIC_EVALUATION_SIGNUP
+                  optional: true
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

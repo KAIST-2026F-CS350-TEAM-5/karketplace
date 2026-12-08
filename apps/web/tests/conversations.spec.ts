@@ -361,6 +361,47 @@ const future = () => {
 	};
 };
 
+test('the thread fills the available height and keeps its composer visible when history scrolls', async ({
+	page,
+	baseURL
+}) => {
+	const fixture = await mockExchange(page, baseURL);
+	const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+	const history = page.getByRole('log', { name: 'Message history' });
+	await page.setViewportSize({ width: 1707, height: 824 });
+	await page.goto(path);
+	await expect(composer).toBeInViewport({ ratio: 1 });
+
+	const viewportGap = () =>
+		page
+			.locator('.market-thread')
+			.evaluate((panel) => innerHeight - panel.getBoundingClientRect().bottom);
+	const initialGap = await viewportGap();
+	expect(initialGap).toBeGreaterThanOrEqual(0);
+	expect(initialGap).toBeLessThanOrEqual(32);
+
+	fixture.thread.messages = Array.from({ length: 40 }, (_, index) => ({
+		...incoming,
+		id: `history-${index + 1}`,
+		body: `Previous message ${index + 1}`
+	}));
+	for (const viewport of [
+		{ width: 1707, height: 824 },
+		{ width: 390, height: 844 }
+	]) {
+		await page.setViewportSize(viewport);
+		await page.reload();
+		await expect(history.getByText('Previous message 40', { exact: true })).toBeInViewport();
+		await expect(composer).toBeInViewport({ ratio: 1 });
+		const gap = await viewportGap();
+		expect(gap).toBeGreaterThanOrEqual(0);
+		expect(gap).toBeLessThanOrEqual(32);
+		await history.evaluate((box) => (box.scrollTop = 0));
+		await expect(history.getByText('Previous message 1', { exact: true })).toBeInViewport();
+		await expect(composer).toBeInViewport({ ratio: 1 });
+	}
+});
+
 test('FR-EX-01: propose in Korea time and keep the input after a validation error', async ({
 	page,
 	baseURL

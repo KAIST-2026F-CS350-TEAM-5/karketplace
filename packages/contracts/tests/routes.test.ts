@@ -157,14 +157,68 @@ test('FR-AUTH-11: only the session restore needs a session; sign-out works with 
 	);
 	assert.deepEqual(rules, {
 		register: 'public',
+		registerEvaluation: 'public',
 		verifyEmail: 'public',
 		resendVerification: 'public',
 		login: 'public',
 		logout: 'optional',
 		requestPasswordReset: 'public',
+		requestEvaluationPasswordReset: 'public',
 		resetPassword: 'public',
 		getMe: 'user'
 	});
+});
+
+test('evaluation signup accepts the usual signup fields and its code only completes signup', () => {
+	const name = 'Kim Student';
+	const password = 'test password';
+	const signInEmail = 'kim@kaist.ac.kr';
+	const email = 'evaluation-0123456789abcdef0123456789abcdef@karketplace.invalid';
+	const code = '012345';
+	assert.deepEqual(
+		v.parse(routes.registerEvaluation.body, { name, password, email: signInEmail }),
+		{
+			name,
+			email: signInEmail,
+			password
+		}
+	);
+	assert.equal(v.safeParse(routes.registerEvaluation.body, { name, password }).success, false);
+	assert.equal(
+		v.safeParse(routes.registerEvaluation.body, { name, password, email }).success,
+		false
+	);
+	assert.equal(v.safeParse(routes.verifyEmail.body, { email, code }).success, true);
+	assert.equal(
+		v.safeParse(routes.verifyEmail.body, {
+			email: 'evaluation-0123456789abcdef@karketplace.invalid',
+			code
+		}).success,
+		true
+	);
+	assert.equal(v.safeParse(routes.register.body, { name, email, password }).success, false);
+	assert.equal(v.safeParse(routes.requestPasswordReset.body, { email }).success, false);
+});
+
+test('FR-AUTH-10: an evaluation reset is asked for by sign-in address and completed with the generated one', () => {
+	const signInEmail = 'kim@kaist.ac.kr';
+	const email = 'evaluation-0123456789abcdef0123456789abcdef@karketplace.invalid';
+	const code = '012345';
+	const password = 'new password';
+	const ask = routes.requestEvaluationPasswordReset;
+	assert.deepEqual(v.parse(ask.body, { email: signInEmail }), { email: signInEmail });
+	assert.equal(v.safeParse(ask.body, { email }).success, false);
+	assert.equal(v.safeParse(ask.body, { email: 'kim@gmail.com' }).success, false);
+	assert.deepEqual(v.parse(routes.resetPassword.body, { email, code, password }), {
+		email,
+		code,
+		password
+	});
+	assert.equal(
+		v.safeParse(routes.resetPassword.body, { email: 'kim@gmail.com', code, password }).success,
+		false
+	);
+	assert.deepEqual(ask.errors, ['VALIDATION', 'NOT_FOUND', 'RATE_LIMITED']);
 });
 
 test('NFR-QUAL-03: a sign-up with problems answers one message per field', () => {

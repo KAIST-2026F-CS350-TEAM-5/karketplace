@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { asset, resolve } from '$app/paths';
 	import type { Snippet } from 'svelte';
 	import Icon from '#lib/components/app/icon.svelte';
 	import { ChevronLeftIcon } from '#lib/icons.ts';
@@ -12,7 +12,7 @@
 >
 	{#if !signIn}
 		<header
-			class="relative mx-auto flex w-full max-w-[21.8125rem] items-center justify-center pb-4 text-primary md:hidden"
+			class="relative mx-auto flex w-full max-w-[21.8125rem] items-center justify-center gap-2 pb-4 text-primary md:hidden"
 		>
 			<a
 				href={resolve('/(auth)/login')}
@@ -21,6 +21,7 @@
 			>
 				<Icon icon={ChevronLeftIcon} class="size-6" />
 			</a>
+			<img src={asset('karketplace-logo.png')} alt="" class="size-6 rounded-md" />
 			<span class="text-xl font-bold">Karketplace</span>
 		</header>
 	{/if}
@@ -30,10 +31,11 @@
 			signIn ? 'flex' : 'hidden'
 		]}
 	>
-		<div
-			aria-hidden="true"
-			class="size-[4.375rem] rounded-[1.25rem] bg-[#d9d9d9] md:size-[5.375rem]"
-		></div>
+		<img
+			src={asset('karketplace-logo.png')}
+			alt=""
+			class="size-[4.375rem] rounded-[1.25rem] md:size-[5.375rem]"
+		/>
 		<p class="text-[2rem] leading-tight font-bold md:text-[2.5rem]">Karketplace</p>
 	</div>
 	<div class="flex min-w-0 items-center justify-center md:px-8 md:py-10">

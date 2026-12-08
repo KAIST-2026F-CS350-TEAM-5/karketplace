@@ -12,6 +12,8 @@ import {
 	type ConversationSummary,
 	type CurrentUser,
 	type EmailInput,
+	type EvaluationPasswordReset,
+	type EvaluationRegistration,
 	type Listing,
 	type ListingInput,
 	type ListingSearch,
@@ -141,6 +143,15 @@ export class HttpGateway implements KarketplaceGateway {
 		});
 	}
 
+	registerEvaluation(input: RegisterInput) {
+		const route = routes.registerEvaluation;
+		return this.#transport.request<EvaluationRegistration>({
+			path: route.path,
+			method: route.method,
+			body: input
+		});
+	}
+
 	verifyEmail(input: VerifyEmailInput) {
 		return this.#postEmpty(AUTH_PATHS.verifyEmail, input);
 	}
@@ -174,6 +185,15 @@ export class HttpGateway implements KarketplaceGateway {
 
 	requestPasswordReset(input: EmailInput) {
 		return this.#postEmpty(AUTH_PATHS.requestPasswordReset, input);
+	}
+
+	requestEvaluationPasswordReset(input: EmailInput) {
+		const route = routes.requestEvaluationPasswordReset;
+		return this.#transport.request<EvaluationPasswordReset>({
+			path: route.path,
+			method: route.method,
+			body: input
+		});
 	}
 
 	resetPassword(input: ResetPasswordInput) {

@@ -281,7 +281,7 @@ export interface Accounts extends AccountFakes {
 }
 
 /** A Nest application context with the account services, the event bus and the audit log. */
-export async function startAccounts(): Promise<Accounts> {
+export async function startAccounts(env: Record<string, string> = {}): Promise<Accounts> {
 	const fakes = accountFakes();
 	const database = new FakeDatabase();
 	const databaseModule: DynamicModule = {
@@ -303,7 +303,7 @@ export async function startAccounts(): Promise<Accounts> {
 			})
 		],
 		providers: [
-			{ provide: APP_CONFIG, useValue: testConfig() },
+			{ provide: APP_CONFIG, useValue: testConfig(env) },
 			EventBus,
 			AuditLogService,
 			...accountProviders(fakes)

@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { isEvaluationEmail } from '@karketplace/contracts';
 	import { signedInDestination, withAuthReturn } from '#lib/client/auth-paths.ts';
 	import {
 		emailError,
@@ -20,6 +21,7 @@
 	const gateway = useGateway();
 	const session = $derived(gateway.session);
 	const next = $derived(page.url.searchParams.get('next'));
+	const evaluationAddress = $derived(isEvaluationEmail(page.state.authEmail ?? ''));
 	const verifyPath = $derived(withAuthReturn(resolve('/(auth)/verify-email'), next));
 	const inputClass =
 		'h-[2.9375rem] rounded-lg border-field-border bg-background px-3.5 text-[0.9375rem] md:text-[0.9375rem]';
@@ -57,8 +59,13 @@
 	>
 		Sign in
 	</h1>
-	{#if page.state.authNotice === 'verified'}
-		<FormAlert tone="success" class="mb-5">Your email is verified. Sign in to continue.</FormAlert>
+	{#if page.state.authNotice === 'verified' || page.state.authNotice === 'evaluationVerified'}
+		<FormAlert tone="success" class="mb-5"
+			>{page.state.authNotice === 'evaluationVerified' || evaluationAddress
+				? 'Your account is ready.'
+				: 'Your email is verified.'}
+			Sign in to continue.</FormAlert
+		>
 	{:else if page.state.authNotice === 'reset'}
 		<FormAlert tone="success" class="mb-5"
 			>Your password was reset. Sign in with your new password.</FormAlert
@@ -69,15 +76,22 @@
 			<FormAlert>
 				{error.message}
 				{#if error.code === 'UNVERIFIED'}
-					<a
-						href={verifyPath}
-						class="ml-1 font-medium underline"
-						onclick={(event) => {
-							if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-							event.preventDefault();
-							void goto(verifyPath, { state: { authEmail: lastEmail } });
-						}}>Verify email</a
-					>
+					{#if isEvaluationEmail(lastEmail)}
+						<a
+							href={withAuthReturn(resolve('/(auth)/signup'), next)}
+							class="ml-1 font-medium underline">Start a new evaluation signup</a
+						>
+					{:else}
+						<a
+							href={verifyPath}
+							class="ml-1 font-medium underline"
+							onclick={(event) => {
+								if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+								event.preventDefault();
+								void goto(verifyPath, { state: { authEmail: lastEmail } });
+							}}>Verify email</a
+						>
+					{/if}
 				{/if}
 			</FormAlert>
 		{/snippet}
@@ -85,7 +99,7 @@
 			<div class="grid gap-[0.8125rem]">
 				<AuthInput
 					name="email"
-					label="KAIST email"
+					label={evaluationAddress ? 'Sign-in address' : 'KAIST email'}
 					hideLabel
 					placeholder="Email"
 					type="email"

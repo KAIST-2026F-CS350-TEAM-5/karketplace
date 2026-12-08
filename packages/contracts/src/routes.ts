@@ -26,6 +26,7 @@
  * Each feature adds its entries to the table together with its API module.
  */
 import type * as v from 'valibot';
+import { AUTH_PATHS, type EvaluationPasswordReset, type EvaluationRegistration } from './auth.ts';
 import type {
 	AppNotification,
 	ConversationDetail,
@@ -215,6 +216,18 @@ export const routes = {
 		errors: ['VALIDATION', 'DUPLICATE_EMAIL', 'RATE_LIMITED']
 	}),
 
+	/** Register a test identity with an on-screen signup code. */
+	registerEvaluation: route<EvaluationRegistration>()({
+		method: 'POST',
+		path: AUTH_PATHS.registerEvaluation,
+		auth: 'public',
+		status: 201,
+		response: 'data',
+		body: RegisterSchema,
+		validation: { message: CHECK_FIELDS, fieldErrors: true },
+		errors: ['VALIDATION', 'NOT_FOUND', 'DUPLICATE_EMAIL', 'RATE_LIMITED']
+	}),
+
 	/**
 	 * verifyEmail(email, code) → null. Does not sign the user in.
 	 * - Schema: code is 6 digits after trimming ("The code has 6 digits."); summary "Enter the
@@ -322,8 +335,36 @@ export const routes = {
 	}),
 
 	/**
+	 * requestEvaluationPasswordReset(email) → { email, resetCode }. Answers only while
+	 * `PUBLIC_EVALUATION_SIGNUP` is on; otherwise NOT_FOUND "Evaluation password reset is
+	 * unavailable.".
+	 * - Schema: the KAIST address the evaluator signs in with, as for requestPasswordReset.
+	 * - Unless the address belongs to no account of its own and leads to an ACTIVE evaluation
+	 *   account → NOT_FOUND "No evaluation account uses this address." fieldErrors `{ email }`
+	 *   with the same text. Ordinary accounts reset with requestPasswordReset's emailed code; their
+	 *   codes are never returned.
+	 * - Issues a 6-digit reset code (10 min, 5 attempts) for the evaluation account's generated
+	 *   address and returns both, to show on screen and to send to resetPassword. Nothing is
+	 *   emailed.
+	 * - Within 60 s of that account's previous reset code → RATE_LIMITED "You can request another
+	 *   code in N seconds."; more than 30 requests from one client in an hour → RATE_LIMITED "Too
+	 *   many attempts. Try again in N minutes.".
+	 */
+	requestEvaluationPasswordReset: route<EvaluationPasswordReset>()({
+		method: 'POST',
+		path: AUTH_PATHS.requestEvaluationPasswordReset,
+		auth: 'public',
+		status: 200,
+		response: 'data',
+		body: EmailSchema,
+		validation: { message: 'Use your KAIST email address.', fieldErrors: true },
+		errors: ['VALIDATION', 'NOT_FOUND', 'RATE_LIMITED']
+	}),
+
+	/**
 	 * resetPassword(input) → null. Does not sign the user in.
-	 * - Schema: code 6 digits ("Enter the 6-digit code."), password 8+ chars, ≤ 72 bytes.
+	 * - Schema: email a KAIST address or an evaluation account's generated address, code 6 digits
+	 *   ("Enter the 6-digit code."), password 8+ chars, ≤ 72 bytes.
 	 * - Each submission uses one of the code's 5 attempts, counted before the code is compared.
 	 * - No outstanding reset code for the email, older than 10 minutes, or its 5 attempts used →
 	 *   EXPIRED_CODE "This reset code has expired. Request a new one." fieldErrors `{ code: "Code

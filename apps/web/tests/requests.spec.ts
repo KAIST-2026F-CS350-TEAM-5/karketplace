@@ -160,6 +160,22 @@ test('FR-REQ-01/03: a guest is directed to sign-in with the request page as the 
 	expect(server.searches).toHaveLength(0);
 });
 
+test('a sparse request grid keeps the normal desktop card size', async ({
+	page,
+	context,
+	baseURL
+}) => {
+	await mockBoard(context, baseURL);
+	await page.setViewportSize({ width: 1707, height: 900 });
+	await page.goto('/requests');
+	await expect(page.getByRole('link', { name: 'Desk lamp wanted' })).toBeVisible();
+	const image = page.locator('.market-results .market-result-image');
+	await expect(image).toHaveCount(1);
+	const bounds = await image.boundingBox();
+	expect(bounds?.width).toBeLessThan(256);
+	expect(bounds?.height).toBeLessThan(256);
+});
+
 test('FR-REQ-03/09: requests use API filters, order and cursor and retain the search on return @compatibility', async ({
 	page,
 	context,

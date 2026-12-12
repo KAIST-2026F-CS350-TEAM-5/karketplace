@@ -2,7 +2,7 @@
 
 - Time: 19:55 KST, online (Google Meet), about 50 minutes
 - Team 14 (client): Kamran Mehdiyev, Patcharakan Issarayangkul, Cao Tien Dat
-- Team 5 (developers): Wonyeong Yu (chair), Dohyun Lim, Sanggeun Oh, Chanhyok Park
+- Team 5 (developers): Wonyeong Yu (chair), Dohyun Lim
 - Inputs: Karketplace SRS v1.0 (Team 14), Karketplace SDD v1.0 (Team 5)
 
 The first part of the meeting covered Team 14's Karketplace SRS (until about 00:31 in the
